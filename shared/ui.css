@@ -25,7 +25,6 @@ html, body { margin: 0; padding: 0; height: 100%; }
 
 body {
   font: var(--type-body-medium);
-  font-variation-settings: 'ROND' 0;
   letter-spacing: var(--track-body-medium);
   background: var(--bg);
   color: var(--text);

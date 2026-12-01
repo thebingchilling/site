@@ -17,8 +17,8 @@
 
   /* ── Typeface ───────────────────────────────────────────────────────
      Google Sans Flex (standard, not rounded) is the site's only font —
-     body and display alike. Hardcoded by name, not loaded: no @font-face,
-     no web font file. */
+     body and display alike. Embedded inline in chrome.css as a data: URI,
+     so there's no separate font request and no flash while it loads. */
   --font-sans: 'Google Sans Flex', system-ui, sans-serif;
   --font-mono: ui-monospace, 'SF Mono', Menlo, monospace;
 
