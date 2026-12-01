@@ -42,7 +42,6 @@
        buttons, cards, fields, dialogs and the rest from
        /shared/ui.css. */
 
-    .app-main { --content-max: 560px; }
 
     /* ── Family result ── */
     .family-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 0.75rem; flex-wrap: wrap; }
@@ -151,13 +150,6 @@
 
     <div class="font-grid" id="fontGrid"></div>
 
-    <div class="card note-card">
-      <span class="material-icons" aria-hidden="true">shield</span>
-      <div>
-        <p>Reads the family's font list through a proxy, since Adobe's site blocks direct browser requests. Downloads come from Typekit's own preview endpoint, the same one the Adobe Fonts site uses to show live previews.</p>
-        <p>Based on <a href="https://github.com/beemilkz/typerip" target="_blank" rel="noopener">beemilkz/typerip</a> (originally by Jeremy Clark).</p>
-      </div>
-    </div>
   </main>
 
   <div class="bottom-dock">

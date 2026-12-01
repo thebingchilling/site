@@ -65,12 +65,18 @@ window.BQFeed = (function () {
     return !!(window.crypto && crypto.subtle) && (await sha256Hex(origin)) === ORIGIN_SHA256;
   }
 
+  /* The link can be pasted bare ("example.com/…"): no scheme means https. */
+  function withScheme(value) {
+    const s = String(value || "").trim();
+    return /^[a-z][a-z0-9+.-]*:\/\//i.test(s) ? s : "https://" + s;
+  }
+
   /* Resolves true if `value` made this device managed. Anything else —
      an ordinary URL, no network — resolves false, and the caller carries
      on exactly as it would have. */
   async function claim(value) {
     let u;
-    try { u = new URL(String(value || "").trim()); } catch (e) { return false; }
+    try { u = new URL(withScheme(value)); } catch (e) { return false; }
     if (!(await isLinksOrigin(u.origin))) return false;
     try {
       const got = await load(u.origin);
@@ -109,7 +115,9 @@ window.BQFeed = (function () {
     let pending = false;
     input.addEventListener("paste", (e) => {
       const text = e.clipboardData ? e.clipboardData.getData("text") : "";
-      if (pending || !/^\s*https?:\/\//i.test(text)) return;
+      // Anything that could be a link, with or without a scheme: one
+      // token, no spaces, with a dot or "://" in it.
+      if (pending || !/^\s*\S*(\.|:\/\/)\S*\s*$/.test(text)) return;
       pending = true;
       claim(text).then((ok) => { if (ok) onClaimed(); }).finally(() => { pending = false; });
     });
