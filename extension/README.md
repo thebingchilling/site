@@ -30,6 +30,7 @@ Every frame the player loads is served with
 
     Content-Security-Policy: sandbox allow-scripts allow-same-origin allow-forms
       allow-modals allow-pointer-lock allow-orientation-lock allow-presentation
+      allow-storage-access-by-user-activation
 
 added to its response by `declarativeNetRequest`. No `allow-popups` and
 no `allow-top-navigation`: Chrome itself refuses every new tab and every
@@ -93,6 +94,9 @@ frame:
 | `document.domain = document.domain` | Throws "Assignment is forbidden for sandboxed iframes" | Succeeds; an invalid value is still refused as usual |
 | `Function.prototype.toString.call(window.open)` | The decoy's own source | `function open() { [native code] }` |
 | `window.open.name`, `.length`, own `toString` | `""`, an own property | `"open"`, none — same as native |
+| `Object.prototype.toString.call(window.open(...))` | `"[object Object]"` (the decoy) | `"[object Window]"` |
+| `document.domain = document.domain` in a blank frame the embed creates | Threw "not a suffix of ''" (2.0.1 compared against the blank frame's empty hostname) | Succeeds, against the inherited domain |
+| `document.requestStorageAccess()` | Rejects at once | Behaves as unsandboxed (`allow-storage-access-by-user-activation` is in the flags) |
 
 Each was checked against the same page outside the player: every answer
 matches.

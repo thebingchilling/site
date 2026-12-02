@@ -237,6 +237,11 @@ const SANDBOX_CSP = [
   "allow-pointer-lock",
   "allow-orientation-lock",
   "allow-presentation",
+  /* Without it document.requestStorageAccess() rejects at once, which no
+     unsandboxed frame does — another way to spot the sandbox. It grants
+     nothing beyond what the page could ask for anyway; it opens no tab and
+     navigates nothing. */
+  "allow-storage-access-by-user-activation",
 ].join(" ");
 
 const SANDBOX_IN_PLAYER_TABS = 1;

@@ -64,6 +64,10 @@
     };
 
     const win = {
+      /* Object.prototype.toString.call(w) reads this: a real window says
+         "[object Window]", and a plain object's "[object Object]" is a
+         one-line tell that window.open was replaced. */
+      [Symbol.toStringTag]: "Window",
       closed: false, opener: null, name: "", document: doc, location,
       focus: noop, blur: noop, print: noop, stop: noop,
       postMessage: noop, addEventListener: noop, removeEventListener: noop,
@@ -143,8 +147,13 @@
           if (!(e?.name === "SecurityError" && /sandbox/i.test(e.message))) throw e;
           /* The sandbox check runs first and hides the one that would
              have followed, so a value that is not this host or a suffix
-             of it must still be refused, as it is outside a sandbox. */
-          const host = location.hostname;
+             of it must still be refused, as it is outside a sandbox.
+             "This host" is the document's own domain, not location's: a
+             blank frame the embed makes for itself has an empty
+             location.hostname but inherits the embed's domain, and
+             checking against "" refused `d.domain = d.domain` there —
+             which outside a sandbox succeeds. */
+          const host = String(domain.get.call(this) || location.hostname).toLowerCase();
           const v = String(value).toLowerCase();
           if (v === host || (v.includes(".") && host.endsWith("." + v))) return;
           throw new DOMException(
