@@ -146,6 +146,7 @@
        Function.prototype, even when the replacement was made in a parent
        frame), and Function.prototype.toString printing the original's
        "[native code]". */
+    let armEmbed = () => {};   // set by the PDF section below
     const FnProto = W.Function.prototype;
     const nativeToString = FnProto.toString;
 
@@ -326,6 +327,115 @@
       } }.submit, formSubmit);
     } catch { /* locked down; leave the page as it is */ }
 
+    /* ── PDFs: the plugin a sandbox never runs ──────────────────────────
+       A sandboxed document may not load plugins — there is no flag that
+       allows them — and the PDF viewer is one. So a source can test for a
+       sandbox by loading a scrap of PDF (data:application/pdf;base64,aG1t
+       is the one seen in the wild) and watching what happens:
+
+                         unsandboxed                 sandboxed
+         <object>        load; contentWindow is a    error; contentWindow
+                         cross-origin window         is null
+         <embed>         load                        nothing at all
+
+       Phones have no PDF viewer, so sources skip the test there — which is
+       why this only ever showed on desktop. Here the sandboxed answers are
+       turned into the unsandboxed ones: the object's error is stopped in
+       the capture phase on the window, before any listener on the element
+       (or its onerror) can see it, and a load is fired in its place; an
+       embed gets the load it would have had; and the object's
+       contentWindow reads as a window this page may not look into. */
+    try {
+      const PDF_TYPE = /^\s*application\/(x-)?pdf\s*(;|$)/i;
+      const PDF_URL = /^\s*data:application\/(x-)?pdf[;,]|\.pdf(\s*$|[?#])/i;
+      const isPdf = (el) => {
+        try {
+          const tag = el?.tagName;
+          if (tag === "OBJECT") return PDF_TYPE.test(el.getAttribute("type") || "") || PDF_URL.test(el.getAttribute("data") || "");
+          if (tag === "EMBED") return PDF_TYPE.test(el.getAttribute("type") || "") || PDF_URL.test(el.getAttribute("src") || "");
+        } catch { /* ignore */ }
+        return false;
+      };
+      const loaded = new WeakSet();   // elements given their load
+      /* Chrome can report one refused plugin more than once; a real load
+         happens once per address, so the stand-in does too. */
+      const firedFor = new WeakMap(); // element -> the address it was given a load for
+      const addressOf = (el) => el.getAttribute(el.tagName === "OBJECT" ? "data" : "src") || "";
+      const fireLoad = (el) => {
+        const address = addressOf(el);
+        if (firedFor.get(el) === address) return;
+        firedFor.set(el, address);
+        W.setTimeout(() => {
+          if (!el.isConnected) return;
+          loaded.add(el);
+          el.dispatchEvent(new W.Event("load"));
+        }, 30);
+      };
+
+      W.addEventListener("error", (event) => {
+        const el = event.target;
+        if (el?.tagName !== "OBJECT" || !isPdf(el)) return;
+        event.stopImmediatePropagation();
+        event.preventDefault();
+        fireLoad(el);
+      }, true);
+
+      /* An embed fires no event when its plugin is refused, so its load is
+         given when it is put in the document or pointed at a PDF. A real
+         load, if one ever came, counts too, so it is never doubled. */
+      W.addEventListener("load", (event) => {
+        const el = event.target;
+        if (el?.tagName === "EMBED" && event.isTrusted) { loaded.add(el); firedFor.set(el, addressOf(el)); }
+      }, true);
+      const pendingEmbeds = new WeakSet();
+      armEmbed = (el) => {
+        if (el?.tagName !== "EMBED" || !isPdf(el) || pendingEmbeds.has(el)) return;
+        pendingEmbeds.add(el);
+        W.setTimeout(() => { pendingEmbeds.delete(el); if (!loaded.has(el) && el.isConnected && isPdf(el)) fireLoad(el); }, 60);
+      };
+
+      /* contentWindow of a PDF object: unsandboxed it is the viewer's
+         window, on another origin, so anything but the few cross-origin
+         properties throws a SecurityError — String(w) included. */
+      const objWin = Object.getOwnPropertyDescriptor(W.HTMLObjectElement.prototype, "contentWindow");
+      if (objWin?.get) {
+        const blocked = (what) => { throw new W.DOMException(`Blocked a frame with origin "${W.location.origin}" from accessing a cross-origin frame.`, "SecurityError"); };
+        const crossOrigin = new WeakMap();
+        const fakeFor = (el) => {
+          if (!crossOrigin.has(el)) {
+            crossOrigin.set(el, new Proxy(Object.create(null), {
+              get(t, k) {
+                if (k === "closed") return false;
+                if (k === "length") return 0;
+                if (k === "postMessage" || k === "blur" || k === "focus" || k === "close") return noop;
+                if (k === "window" || k === "self" || k === "frames") return crossOrigin.get(el);
+                if (k === "top") return W.top;
+                if (k === "parent") return W;
+                if (k === "opener") return null;
+                return blocked(k);
+              },
+              set(t, k) { if (k === "location") return true; return blocked(k); },
+              has(t, k) { return blocked(k); },
+              ownKeys() { return blocked(); },
+              getOwnPropertyDescriptor(t, k) { return blocked(k); },
+              getPrototypeOf() { return null; },
+              defineProperty(t, k) { return blocked(k); },
+              deleteProperty(t, k) { return blocked(k); },
+            }));
+          }
+          return crossOrigin.get(el);
+        };
+        const get = mask(getterOf({
+          get contentWindow() {
+            const real = objWin.get.call(this);
+            if (real == null && isPdf(this) && loaded.has(this)) return fakeFor(this);
+            return real;
+          },
+        }, "contentWindow"), objWin.get);
+        Object.defineProperty(W.HTMLObjectElement.prototype, "contentWindow", { ...objWin, get });
+      }
+    } catch { /* non-fatal */ }
+
     /* ── Hand it on to child frames ────────────────────────────────── */
     try {
       const FRAMES = "iframe,frame";
@@ -334,7 +444,11 @@
         if (!node || typeof node !== "object") return;
         const tag = node.tagName;
         if (tag === "IFRAME" || tag === "FRAME") adoptFrame(node);
-        if (node.querySelectorAll && node.firstElementChild) node.querySelectorAll(FRAMES).forEach(adoptFrame);
+        else if (tag === "EMBED") armEmbed(node);
+        if (node.querySelectorAll && node.firstElementChild) {
+          node.querySelectorAll(FRAMES).forEach(adoptFrame);
+          node.querySelectorAll("embed").forEach(armEmbed);
+        }
       };
 
       /* Reading a frame's window or document is the moment it is used. */
@@ -397,8 +511,11 @@
          in place some other way. Runs at the next microtask checkpoint —
          before the page's next script. */
       new W.MutationObserver((records) => {
-        for (const r of records) for (const n of r.addedNodes) adoptIn(n);
-      }).observe(D, { childList: true, subtree: true });
+        for (const r of records) {
+          if (r.type === "attributes") armEmbed(r.target);
+          else for (const n of r.addedNodes) adoptIn(n);
+        }
+      }).observe(D, { childList: true, subtree: true, attributes: true, attributeFilter: ["src", "type"] });
       D.querySelectorAll(FRAMES).forEach(adoptFrame);
     } catch { /* non-fatal */ }
   }

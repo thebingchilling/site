@@ -128,6 +128,26 @@ grandchild frames all still match the unsandboxed answers. (`data:` frames
 have an opaque origin no parent can reach; Chrome's injection, which stays
 on, covers those.)
 
+### PDFs — why it was desktop-only
+
+A sandbox never runs plugins, and there is no flag that allows them, so a
+source can load a scrap of PDF (`data:application/pdf;base64,aG1t`) and
+watch: unsandboxed, an `<object>` fires `load` and has a cross-origin
+`contentWindow`, and an `<embed>` fires `load`; sandboxed, the object fires
+`error` with a `null` window and the embed fires nothing. Phones have no
+PDF viewer, so sources skip this test there — which is why only desktop
+Chrome reported a sandbox.
+
+Since 2.0.5 the object's `error` is stopped in the window's capture phase
+(before any listener or `onerror` on the element), a `load` is fired in
+its place, once per address; an embed gets the `load` it would have had;
+and a PDF object's `contentWindow` reads as a window this page may not
+look into. Tested with `<object>` (with and without `type`, and from
+markup with inline handlers), `<embed>` and `<iframe>`: every answer
+matches an unsandboxed frame. The stand-in `load` is not `isTrusted`; the
+plugin itself cannot be loaded inside a sandbox, so that one property
+cannot be matched.
+
 Each was checked against the same page outside the player: every answer
 matches.
 
