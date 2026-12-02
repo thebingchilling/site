@@ -170,7 +170,13 @@
     .results-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 0.5rem; }
     @media (min-width: 720px) { .results-grid { grid-template-columns: repeat(auto-fill, minmax(148px, 1fr)); } }
     .media-card__img-wrap { aspect-ratio: 2/3; }
-    .media-card__meta { display: flex; align-items: center; justify-content: space-between; margin-top: 0.2rem; }
+    /* Every card's text block has the same shape: the full title (never
+       clamped, however many words), then one TYPE · YEAR row pinned to the
+       card's foot. Cards in a grid row stretch to the tallest, so the meta
+       rows line up across the row whether a title takes one line or three. */
+    .media-card__body { flex: 1; display: flex; flex-direction: column; gap: 0.35rem; }
+    .media-card__title { display: block; overflow: visible; -webkit-line-clamp: unset; overflow-wrap: break-word; hyphens: auto; }
+    .media-card__meta { display: flex; align-items: center; gap: 0.45rem; margin-top: auto; }
     .media-card__chip {
       padding: 0.12rem 0.55rem;
       border: none;
@@ -186,13 +192,19 @@
       letter-spacing: var(--track-body-small);
       color: var(--text-faint);
     }
+    /* Unreleased films: the countdown sits on the poster, so the text
+       block below stays the same as every other card's. */
     .media-card__soon {
-      display: flex; align-items: center; gap: 0.25rem;
-      margin-top: 0.3rem;
+      position: absolute; left: 0.4rem; bottom: 0.4rem; z-index: 1;
+      display: inline-flex; align-items: center; gap: 0.25rem;
+      padding: 0.2rem 0.5rem 0.2rem 0.4rem;
+      border-radius: var(--shape-full, 999px);
+      background: var(--md-inverse-surface);
+      color: var(--md-inverse-on-surface);
       font: var(--type-label-medium);
-      color: var(--md-primary);
+      box-shadow: var(--el1);
     }
-    .media-card__soon .material-icons { font-size: 15px; }
+    .media-card__soon .material-icons { font-size: 14px; }
     /* ── Scene releases list ──
        One card per release: the name, then the facts about it. The name
        is monospaced because it's a dot-separated filename whose parts
@@ -1889,15 +1901,13 @@ function buildMediaCard({ id, mediaType, title, year, date, poster, ariaExtra })
   const meta  = document.createElement("div"); meta.className = "media-card__meta";
   const chip  = document.createElement("span"); chip.className = "media-card__chip"; chip.textContent = isMovie ? "Movie" : "TV";
   meta.appendChild(chip);
-  // Films carry their exact release date; shows keep the year they began.
-  const when = isMovie ? fmtDate(date) : "";
-  if (when || year) { const yr = document.createElement("span"); yr.className="media-card__year"; yr.textContent=when||year; meta.appendChild(yr); }
+  if (year) { const yr = document.createElement("span"); yr.className="media-card__year"; yr.textContent=year; meta.appendChild(yr); }
   body.appendChild(titleEl); body.appendChild(meta);
   if (isMovie && !isReleased(date)) {
     const soon = document.createElement("div"); soon.className = "media-card__soon";
     soon.innerHTML = `<span class="material-icons" aria-hidden="true">schedule</span>`;
     soon.append(date ? (daysUntil(date) <= 1 ? "Tomorrow" : `In ${daysUntil(date)} days`) : "Date TBA");
-    body.appendChild(soon);
+    imgWrap.appendChild(soon);
     art.setAttribute("aria-label", art.getAttribute("aria-label") + ", " + releaseCountdown(date).toLowerCase());
   }
   art.appendChild(imgWrap); art.appendChild(body);
