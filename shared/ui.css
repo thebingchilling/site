@@ -39,19 +39,20 @@ button, a, [role="button"], label { touch-action: manipulation; -webkit-tap-high
 
 .app { flex: 1; display: flex; flex-direction: column; min-height: 0; }
 
-/* The scrolling element. Content fills the window width, the same as the
-   .view screens on Search and Live; the bottom padding clears the fixed
-   nav. */
+/* The scrolling element. Horizontal padding (rather than max-width +
+   margin: 0 auto) does the content-column centering: .app-main is what
+   scrolls, so a max-width on it would strand its scrollbar at the edge of
+   the narrow column instead of the window edge on a wide viewport.
+   --content-max is per-page; the bottom padding clears the fixed nav. */
 .app-main {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
   scrollbar-width: none;
   padding:
-    0.75rem
-    calc(0.9rem + env(safe-area-inset-right))
-    var(--content-bottom)
-    calc(0.9rem + env(safe-area-inset-left));
+    1.25rem
+    max(1rem, calc((100% - var(--content-max, 640px)) / 2))
+    var(--content-bottom);
 }
 .app-main::-webkit-scrollbar { display: none; }
 
@@ -999,6 +1000,27 @@ a.btn[href] {
 }
 .status-line--error { color: var(--md-error); }
 
+/* Explanatory footnote under a tool. Not a card despite the name — it is
+   deliberately flat, sitting on the page rather than on a surface. */
+.note-card {
+  display: flex;
+  gap: 0.7rem;
+  padding: 0.25rem 0.5rem;
+  margin-top: 0.25rem;
+  background: transparent;
+  box-shadow: none;
+}
+.note-card > .material-icons { flex-shrink: 0; margin-top: 0.1rem; font-size: 20px; color: var(--text-faint); }
+.note-card p {
+  margin: 0 0 0.6rem;
+  font: var(--type-body-small);
+  letter-spacing: var(--track-body-small);
+  line-height: var(--leading-prose);
+  color: var(--text-faint);
+}
+.note-card p:last-child { margin-bottom: 0; }
+.note-card a { color: var(--text-faint); text-decoration: underline; text-underline-offset: 2px; }
+
 /* ── Progress ──────────────────────────────────────────────────────── */
 .spinner {
   display: inline-block;
@@ -1178,8 +1200,13 @@ a.btn[href] {
 }
 .sheet__add-btn { align-self: flex-start; }
 /* Inline code in a hint reads as a value, not as a code block. */
-/* Inline code in sheet prose. */
-.sheet__hint code {
+/* Inline code in sheet prose. .note-card is in here because the one place
+   a chrome:// URL has to be quoted verbatim is an install note, and a bare
+   <code> there fell back to the browser default — monospace on no
+   background, which next to a styled one two paragraphs up read as a
+   mistake. */
+.sheet__hint code,
+.note-card code {
   padding: 0.05rem 0.3rem;
   border-radius: var(--shape-xs);
   background: var(--bg2);

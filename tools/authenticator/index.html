@@ -42,6 +42,7 @@
        buttons, cards, fields, dialogs and the rest from
        /shared/ui.css. */
 
+    .app-main { --content-max: 560px; }
 
     .add-body { margin-top: 0.85rem; }
     .add-panel { display: none; }
@@ -270,6 +271,10 @@
       <input type="file" id="importFileInput" class="visually-hidden" accept="application/json,.json" aria-label="Accounts backup file to import" />
     </div>
 
+    <div class="card note-card">
+      <span class="material-icons" aria-hidden="true">shield</span>
+      <p>Codes come from combining your secret key with the current time (the TOTP standard) — no server round-trip needed to check them. QR setup codes are scanned and decoded locally with <a href="https://github.com/cozmo/jsQR" target="_blank" rel="noopener">jsQR</a>. Accounts are saved as plain, unencrypted text in your browser, so treat this device's storage like you would a password file.</p>
+    </div>
   </main>
 
   <!-- Bottom navigation (M3 NavigationBar) — shared destinations across

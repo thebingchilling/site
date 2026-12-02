@@ -42,6 +42,7 @@
        buttons, cards, fields, dialogs and the rest from
        /shared/ui.css. */
 
+    .app-main { --content-max: 640px; }
 
     .hero { padding-bottom: 1.25rem; }
 
@@ -272,6 +273,12 @@
     <div class="quota-note" id="quotaArea"></div>
     <div class="sauce-list" id="resultsArea"></div>
 
+    <div class="card note-card">
+      <span class="material-icons" aria-hidden="true">shield</span>
+      <div>
+        <p>Searches SauceNAO through a proxy, since it doesn't allow direct browser requests. Reddit lookups sign in via OAuth first, since Reddit blocks anonymous scraping. Nothing is stored by this page — searches go straight to SauceNAO or Reddit and back.</p>
+      </div>
+    </div>
   </main>
 
   <div class="bottom-dock">
