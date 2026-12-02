@@ -107,6 +107,27 @@ blank, `srcdoc`, `blob:`, `data:` and cross-origin child frames — inside a
 sandboxed test frame with the extension and an unsandboxed one without
 it, and diffing the two. Every answer matches as of 2.0.3.
 
+### Blank frames a page makes for itself
+
+Chrome injects `no-popup.js` into every frame, but into an `about:blank`
+frame created by script it can arrive *after* the page has already used
+the frame's window. Sandbox flags pass down to every frame inside a
+sandboxed one regardless, so a check run there — `window.open` returning
+`null`, `document.domain` throwing, `focus-without-user-activation`
+false — saw a bare sandbox. This is what desktop Chrome was showing.
+
+Since 2.0.4 the script does not wait for Chrome: everything it does is
+`install(window)`, and each frame applies it to its same-origin children
+itself — when the page reads an `<iframe>`'s `contentWindow` or
+`contentDocument`, right after any DOM method inserts one (`appendChild`,
+`append`, `innerHTML`, `insertAdjacentHTML`, `document.write`, …), and from
+a `MutationObserver` for frames the parser builds. Tested with Chrome's own
+blank-frame injection switched off: markup, `innerHTML`,
+`insertAdjacentHTML`, `append` + `frames[n]`, `src="about:blank"` and
+grandchild frames all still match the unsandboxed answers. (`data:` frames
+have an opaque origin no parent can reach; Chrome's injection, which stays
+on, covers those.)
+
 Each was checked against the same page outside the player: every answer
 matches.
 

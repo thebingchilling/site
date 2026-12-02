@@ -97,205 +97,311 @@
     return proxy;
   };
 
-  /* ── Looking native ───────────────────────────────────────────────────
-     The frame is sandboxed, and sources that refuse to play under a
-     sandbox go looking for it. Each way they look has to come back the
-     way it would in a frame that is not, or the decoy has hidden nothing.
+  /* ── Every window, not just this one ─────────────────────────────────
+     Chrome injects this script into each frame itself — but into a blank
+     frame that a page makes with script, it arrives late. The page gets
+     the frame's window first, and whatever it checks there (window.open,
+     document.domain, the feature policy) answers from a bare sandbox:
+     sandbox flags pass down to every frame inside a sandboxed one,
+     whether or not this script ever got in.
 
-     A replacement must not give itself away when inspected: the same
-     name and length as the original, no own toString, and
-     Function.prototype.toString — which is how a careful script reads
-     a function, since it cannot be overridden per function — printing
-     the original's "[native code]". */
-  const nativeToString = Function.prototype.toString;
-  const shownAs = new WeakMap();   // replacement -> the original it stands in for
+     So everything below is install(W), applied to a window, and this
+     frame hands it to every same-origin child before the page can use it:
+     when the page reads an <iframe>'s contentWindow or contentDocument,
+     right after it puts one in the document by any DOM method, and (as a
+     backstop for frames the parser makes) from a MutationObserver. The
+     child's own copy of this script, when it does arrive, sees the window
+     is already done and leaves it alone. */
+  const KEY = "bq-no-popup-installed";
+  const MARK = Symbol.for(KEY);
+  const shownAs = new WeakMap();   // replacement -> the native it stands in for
+  const done = new WeakSet();      // windows install() has finished
 
-  try {
-    const toString = {
-      toString() {
-        return nativeToString.call(shownAs.has(this) ? shownAs.get(this) : this);
-      },
-    }.toString;
-    shownAs.set(toString, nativeToString);
-    Object.defineProperty(Function.prototype, "toString", {
-      configurable: true, writable: true, enumerable: false, value: toString,
-    });
-  } catch { /* non-fatal: only the disguise is lost */ }
-
-  const mask = (replacement, original) => {
-    /* Wrapping something already wrapped (FeaturePolicy and
-       PermissionsPolicy can be one interface under two names) must still
-       show the true native, not the first wrapper's source. */
-    if (shownAs.has(original)) original = shownAs.get(original);
-    shownAs.set(replacement, original);
-    try {
-      Object.defineProperty(replacement, "name", { configurable: true, value: original.name });
-      Object.defineProperty(replacement, "length", { configurable: true, value: original.length });
-    } catch { /* non-fatal */ }
-    return replacement;
+  const isInstalled = (W) => {
+    if (done.has(W)) return true;
+    /* Another copy of this script (the child's own, or the parent's) may
+       have got there first. Its toString answers this one symbol with the
+       key; the native throws on a symbol, so a page never sees it. */
+    try { return W.Function.prototype.toString.call(MARK) === KEY; } catch { return false; }
   };
 
-  /* document.domain: setting it throws in any sandboxed document, whatever
-     the sandbox allows ("Assignment is forbidden for sandboxed iframes"),
-     which makes `document.domain = document.domain` the standard one-line
-     sandbox test. Outside a sandbox the same assignment succeeds (or is
-     silently ignored), so this throw, and only this one, is swallowed.
-     Any other error from the setter is real and still thrown. */
-  try {
-    const domain = Object.getOwnPropertyDescriptor(Document.prototype, "domain");
-    if (domain?.set) {
-      const set = mask(function (value) {
-        try {
-          return domain.set.call(this, value);
-        } catch (e) {
-          if (!(e?.name === "SecurityError" && /sandbox/i.test(e.message))) throw e;
-          /* The sandbox check runs first and hides the one that would
-             have followed, so a value that is not this host or a suffix
-             of it must still be refused, as it is outside a sandbox.
-             "This host" is the document's own domain, not location's: a
-             blank frame the embed makes for itself has an empty
-             location.hostname but inherits the embed's domain, and
-             checking against "" refused `d.domain = d.domain` there —
-             which outside a sandbox succeeds. */
-          const host = String(domain.get.call(this) || location.hostname).toLowerCase();
-          const v = String(value).toLowerCase();
-          if (v === host || (v.includes(".") && host.endsWith("." + v))) return;
-          throw new DOMException(
-            `Failed to set the 'domain' property on 'Document': '${value}' is not a suffix of '${host}'.`,
-            "SecurityError",
-          );
-        }
-      }, domain.set);
-      Object.defineProperty(Document.prototype, "domain", { ...domain, set });
-    }
-  } catch { /* non-fatal */ }
+  /* An accessor or method, so it has no .prototype and cannot be called
+     with `new` — like every native it replaces. */
+  const getterOf = (o, k) => Object.getOwnPropertyDescriptor(o, k).get;
+  const setterOf = (o, k) => Object.getOwnPropertyDescriptor(o, k).set;
 
-  /* Permissions/Feature Policy: a sandboxed document loses
-     focus-without-user-activation, so `document.featurePolicy
-     .allowsFeature("focus-without-user-activation")` is false in one and
-     true outside — a ready-made sandbox test. Report the feature as it
-     would be unsandboxed: allowed wherever the policy lists it at all. */
-  try {
-    const FEATURE = "focus-without-user-activation";
-    for (const P of new Set([window.FeaturePolicy, window.PermissionsPolicy])) {
-      if (!P?.prototype) continue;
-      const proto = P.prototype;
-      const { allowsFeature, allowedFeatures, features } = proto;
-      const known = (self) => { try { return features.call(self).includes(FEATURE); } catch { return false; } };
-      if (allowsFeature) proto.allowsFeature = mask({ allowsFeature(feature, origin) {
-        if (feature === FEATURE && known(this) && (origin === undefined || String(origin) === location.origin || String(origin) === document.domain)) return true;
-        return allowsFeature.apply(this, arguments);
-      } }.allowsFeature, allowsFeature);
-      if (allowedFeatures) proto.allowedFeatures = mask({ allowedFeatures() {
-        const list = allowedFeatures.apply(this, arguments);
-        if (Array.isArray(list) && !list.includes(FEATURE) && known(this)) {
-          const i = list.findIndex((f) => f > FEATURE);
-          list.splice(i < 0 ? list.length : i, 0, FEATURE);
-        }
-        return list;
-      } }.allowedFeatures, allowedFeatures);
-      if (proto.getAllowlistForFeature) {
-        const getAllow = proto.getAllowlistForFeature;
-        proto.getAllowlistForFeature = mask({ getAllowlistForFeature(feature) {
-          const list = getAllow.apply(this, arguments);
-          if (feature === FEATURE && Array.isArray(list) && !list.length && known(this)) return ["*"];
+  function install(W) {
+    if (!W || isInstalled(W)) return;
+    let D;
+    try { D = W.document; if (!D) return; } catch { return; }   // cross-origin: its own copy handles it
+    done.add(W);
+
+    /* ── Looking native ─────────────────────────────────────────────────
+       The frame is sandboxed, and sources that refuse to play under a
+       sandbox go looking for it. Each way they look has to come back the
+       way it would in a frame that is not, or the decoy has hidden nothing.
+
+       A replacement must not give itself away when inspected: the same
+       name and length as the original, the same prototype (this window's
+       Function.prototype, even when the replacement was made in a parent
+       frame), and Function.prototype.toString printing the original's
+       "[native code]". */
+    const FnProto = W.Function.prototype;
+    const nativeToString = FnProto.toString;
+
+    try {
+      const toString = {
+        toString() {
+          if (this === MARK) return KEY;
+          return nativeToString.call(shownAs.has(this) ? shownAs.get(this) : this);
+        },
+      }.toString;
+      shownAs.set(toString, shownAs.get(nativeToString) || nativeToString);
+      Object.setPrototypeOf(toString, FnProto);
+      Object.defineProperty(toString, "name", { configurable: true, value: "toString" });
+      Object.defineProperty(FnProto, "toString", {
+        configurable: true, writable: true, enumerable: false, value: toString,
+      });
+    } catch { /* non-fatal: only the disguise is lost */ }
+
+    const mask = (replacement, original) => {
+      /* Wrapping something already wrapped (FeaturePolicy and
+         PermissionsPolicy can be one interface under two names) must still
+         show the true native, not the first wrapper's source. */
+      if (shownAs.has(original)) original = shownAs.get(original);
+      shownAs.set(replacement, original);
+      try {
+        Object.setPrototypeOf(replacement, FnProto);
+        Object.defineProperty(replacement, "name", { configurable: true, value: original.name });
+        Object.defineProperty(replacement, "length", { configurable: true, value: original.length });
+      } catch { /* non-fatal */ }
+      return replacement;
+    };
+
+    /* document.domain: setting it throws in any sandboxed document, whatever
+       the sandbox allows ("Assignment is forbidden for sandboxed iframes"),
+       which makes `document.domain = document.domain` the standard one-line
+       sandbox test. Outside a sandbox the same assignment succeeds (or is
+       silently ignored), so this throw, and only this one, is swallowed.
+       Any other error from the setter is real and still thrown. */
+    try {
+      const domain = Object.getOwnPropertyDescriptor(W.Document.prototype, "domain");
+      if (domain?.set) {
+        const set = mask(setterOf({
+          set domain(value) {
+            try {
+              return domain.set.call(this, value);
+            } catch (e) {
+              if (!(e?.name === "SecurityError" && /sandbox/i.test(e.message))) throw e;
+              /* The sandbox check runs first and hides the one that would
+                 have followed, so a value that is not this host or a suffix
+                 of it must still be refused, as it is outside a sandbox.
+                 "This host" is the document's own domain, not location's:
+                 a blank frame has an empty location.hostname but inherits
+                 its creator's domain. */
+              const host = String(domain.get.call(this) || W.location.hostname).toLowerCase();
+              const v = String(value).toLowerCase();
+              if (v === host || (v.includes(".") && host.endsWith("." + v))) return;
+              throw new W.DOMException(
+                `Failed to set the 'domain' property on 'Document': '${value}' is not a suffix of '${host}'.`,
+                "SecurityError",
+              );
+            }
+          },
+        }, "domain"), domain.set);
+        Object.defineProperty(W.Document.prototype, "domain", { ...domain, set });
+      }
+    } catch { /* non-fatal */ }
+
+    /* Permissions/Feature Policy: a sandboxed document loses
+       focus-without-user-activation, so `document.featurePolicy
+       .allowsFeature("focus-without-user-activation")` is false in one and
+       true outside — a ready-made sandbox test. Report the feature as it
+       would be unsandboxed: allowed wherever the policy lists it at all. */
+    try {
+      const FEATURE = "focus-without-user-activation";
+      for (const P of new Set([W.FeaturePolicy, W.PermissionsPolicy])) {
+        if (!P?.prototype) continue;
+        const proto = P.prototype;
+        const { allowsFeature, allowedFeatures, features } = proto;
+        const known = (self) => { try { return features.call(self).includes(FEATURE); } catch { return false; } };
+        if (allowsFeature) proto.allowsFeature = mask({ allowsFeature(feature, origin) {
+          if (feature === FEATURE && known(this) && (origin === undefined || String(origin) === W.location.origin || String(origin) === W.origin)) return true;
+          return allowsFeature.apply(this, arguments);
+        } }.allowsFeature, allowsFeature);
+        if (allowedFeatures) proto.allowedFeatures = mask({ allowedFeatures() {
+          const list = allowedFeatures.apply(this, arguments);
+          if (Array.isArray(list) && !list.includes(FEATURE) && known(this)) {
+            const i = list.findIndex((f) => f > FEATURE);
+            list.splice(i < 0 ? list.length : i, 0, FEATURE);
+          }
           return list;
-        } }.getAllowlistForFeature, getAllow);
+        } }.allowedFeatures, allowedFeatures);
+        if (proto.getAllowlistForFeature) {
+          const getAllow = proto.getAllowlistForFeature;
+          proto.getAllowlistForFeature = mask({ getAllowlistForFeature(feature) {
+            const list = getAllow.apply(this, arguments);
+            if (feature === FEATURE && Array.isArray(list) && !list.length && known(this)) return ["*"];
+            return list;
+          } }.getAllowlistForFeature, getAllow);
+        }
       }
-    }
-  } catch { /* non-fatal */ }
+    } catch { /* non-fatal */ }
 
-  /* ── The decoy ───────────────────────────────────────────────────── */
-  try {
-    const open = window.open;
+    /* ── The decoy ─────────────────────────────────────────────────── */
+    try {
+      const open = W.open;
+      /* As natively, noopener/noreferrer hand back null — the opener is
+         told nothing either way, so nothing is given away by matching. */
+      const decoy = {
+        open(url, target, features) {
+          if (/(^|,)\s*no(opener|referrer)\s*(=\s*(1|yes|true))?\s*(,|$)/i.test(String(features ?? ""))) return null;
+          return makeWindow();
+        },
+      }.open;
+      Object.defineProperty(W, "open", {
+        configurable: true,
+        writable: true,
+        enumerable: true,
+        value: mask(decoy, open),
+      });
+    } catch { /* locked down; leave the page as it is */ }
 
-    /* A method, not a function expression: like the native open it then
-       has no .prototype and throws "is not a constructor" under `new`.
-       And as natively, noopener/noreferrer hand back null — the opener
-       is told nothing either way, so nothing is given away by matching. */
-    const decoy = {
-      open(url, target, features) {
-        if (/(^|,)\s*no(opener|referrer)\s*(=\s*(1|yes|true))?\s*(,|$)/i.test(String(features ?? ""))) return null;
-        return makeWindow();
-      },
-    }.open;
-    Object.defineProperty(window, "open", {
-      configurable: true,
-      writable: true,
-      enumerable: true,
-      value: mask(decoy, open),
-    });
+    /* ── Targets that open a tab without asking ────────────────────────
+       window.open is only half of it, and on these embeds it is the
+       smaller half. The overlay stretched across the video is an
+       <a target="_blank">, and a real click on it is a real click: Chrome
+       opens the tab natively, there is no open() call to hand a decoy to,
+       and the only thing left is to close the tab afterwards — which is
+       the flash.
 
-  } catch { /* locked down; leave the page as it is */ }
+       _top and _parent are the same trick pointed the other way. They send
+       the tab the player is in to the ad, and because a click drove it the
+       navigation carries no `client_redirect`, so the worker's tab-under
+       rule does not fire on it either.
 
-  /* ── Targets that open a tab without asking ──────────────────────────
-     window.open is only half of it, and on these embeds it is the smaller
-     half. The overlay stretched across the video is an <a target="_blank">,
-     and a real click on it is a real click: Chrome opens the tab natively,
-     there is no open() call to hand a decoy to, and the only thing left is
-     to close the tab afterwards — which is the flash.
+       None of these is a navigation this frame is ever entitled to make:
+       it is a video embed. So the default is cancelled — in the capture
+       phase and without stopping propagation, so the embed's own click
+       handlers still run and only the navigation is lost. */
+    try {
+      const HIJACK = new Set(["_blank", "_top", "_parent"]);
 
-     _top and _parent are the same trick pointed the other way. They send
-     the tab the player is in to the ad, and because a click drove it the
-     navigation carries no `client_redirect`, so the worker's tab-under
-     rule does not fire on it either.
+      /* An element with no target of its own inherits <base target>, which
+         is its own way of turning every plain link into a popup. */
+      const targetOf = (el) => {
+        const own = el.getAttribute("target");
+        const value = own || (el.ownerDocument || D).querySelector("base[target]")?.getAttribute("target");
+        return value ? value.trim().toLowerCase() : "";
+      };
+      const hijacks = (el) => HIJACK.has(targetOf(el));
 
-     None of these is a navigation this frame is ever entitled to make: it
-     is a video embed, and a video embed has no business opening tabs or
-     replacing the one it is in. So the default is cancelled. It is
-     cancelled in the capture phase and without stopping propagation, so
-     the embed's own click handlers still run — a click on the overlay
-     still reaches the player underneath it, and only the navigation is
-     lost. ═════════════════════════════════════════════════════════════ */
-  try {
-    const HIJACK = new Set(["_blank", "_top", "_parent"]);
+      D.addEventListener("click", (event) => {
+        for (const node of event.composedPath()) {
+          const tag = node.tagName;
+          if (tag !== "A" && tag !== "AREA") continue;
+          if (hijacks(node)) event.preventDefault();
+          return;
+        }
+      }, true);
+      D.addEventListener("submit", (event) => {
+        const form = event.target;
+        if (form?.tagName === "FORM" && hijacks(form)) event.preventDefault();
+      }, true);
 
-    /* An element with no target of its own inherits <base target>, which
-       is its own way of turning every plain link into a popup. */
-    const targetOf = (el) => {
-      const own = el.getAttribute("target");
-      const value = own || document.querySelector("base[target]")?.getAttribute("target");
-      return value ? value.trim().toLowerCase() : "";
-    };
+      /* An anchor that was never put in the document dispatches its click
+         to nobody, so the listener above never sees it — and Chrome opens
+         the tab all the same. A connected anchor is left to the listener. */
+      const anchorClick = W.HTMLAnchorElement.prototype.click;
+      W.HTMLAnchorElement.prototype.click = mask({ click() {
+        if (!this.isConnected && hijacks(this)) return;
+        return anchorClick.apply(this, arguments);
+      } }.click, anchorClick);
 
-    const hijacks = (el) => HIJACK.has(targetOf(el));
+      /* form.submit() fires no submit event at all. */
+      const formSubmit = W.HTMLFormElement.prototype.submit;
+      W.HTMLFormElement.prototype.submit = mask({ submit() {
+        if (hijacks(this)) return;
+        return formSubmit.apply(this, arguments);
+      } }.submit, formSubmit);
+    } catch { /* locked down; leave the page as it is */ }
 
-    const onClick = (event) => {
-      for (const node of event.composedPath()) {
+    /* ── Hand it on to child frames ────────────────────────────────── */
+    try {
+      const FRAMES = "iframe,frame";
+      const adoptFrame = (el) => { try { install(el.contentWindow); } catch { /* cross-origin */ } };   // via the getter below, once it is in place
+      const adoptIn = (node) => {
+        if (!node || typeof node !== "object") return;
         const tag = node.tagName;
-        if (tag !== "A" && tag !== "AREA") continue;
-        if (hijacks(node)) event.preventDefault();
-        return;
+        if (tag === "IFRAME" || tag === "FRAME") adoptFrame(node);
+        if (node.querySelectorAll && node.firstElementChild) node.querySelectorAll(FRAMES).forEach(adoptFrame);
+      };
+
+      /* Reading a frame's window or document is the moment it is used. */
+      for (const C of [W.HTMLIFrameElement, W.HTMLFrameElement]) {
+        if (!C?.prototype) continue;
+        const win = Object.getOwnPropertyDescriptor(C.prototype, "contentWindow");
+        for (const prop of ["contentWindow", "contentDocument"]) {
+          const d = Object.getOwnPropertyDescriptor(C.prototype, prop);
+          if (!d?.get || !win?.get) continue;
+          const get = mask(getterOf({
+            get [prop]() {
+              try { install(win.get.call(this)); } catch { /* cross-origin */ }
+              return d.get.call(this);
+            },
+          }, prop), d.get);
+          Object.defineProperty(C.prototype, prop, { ...d, get });
+        }
       }
-    };
 
-    const onSubmit = (event) => {
-      const form = event.target;
-      if (form?.tagName === "FORM" && hijacks(form)) event.preventDefault();
-    };
+      /* Putting one in the document is the moment it gets a window. Each
+         method runs as before; frames in what it inserted are then handed
+         this before the call returns to the page. */
+      const after = (proto, name, pick) => {
+        const orig = proto?.[name];
+        if (typeof orig !== "function") return;
+        proto[name] = mask({ [name]() {
+          const result = orig.apply(this, arguments);
+          try { pick(this, arguments, result); } catch { /* ignore */ }
+          return result;
+        } }[name], orig);
+      };
+      const eachArg = (self, args) => { for (const a of args) adoptIn(a); };
+      after(W.Node.prototype, "appendChild", (self, args) => adoptIn(args[0]));
+      after(W.Node.prototype, "insertBefore", (self, args) => adoptIn(args[0]));
+      after(W.Node.prototype, "replaceChild", (self, args) => adoptIn(args[0]));
+      for (const name of ["append", "prepend", "after", "before", "replaceWith", "replaceChildren"]) {
+        after(W.Element.prototype, name, eachArg);
+        after(W.DocumentFragment?.prototype, name, eachArg);
+        after(W.Document.prototype, name, eachArg);
+      }
+      after(W.Element.prototype, "insertAdjacentElement", (self, args) => adoptIn(args[1]));
+      after(W.Element.prototype, "insertAdjacentHTML", (self) => adoptIn(self.parentNode || self));
+      after(W.Document.prototype, "write", (self) => adoptIn(self.documentElement));
+      after(W.Document.prototype, "writeln", (self) => adoptIn(self.documentElement));
+      for (const prop of ["innerHTML", "outerHTML"]) {
+        const d = Object.getOwnPropertyDescriptor(W.Element.prototype, prop);
+        if (!d?.set) continue;
+        const parentOf = (el) => el.parentNode;
+        const set = mask(setterOf({
+          set [prop](value) {
+            const host = prop === "outerHTML" ? parentOf(this) : this;
+            d.set.call(this, value);
+            try { adoptIn(host); } catch { /* ignore */ }
+          },
+        }, prop), d.set);
+        Object.defineProperty(W.Element.prototype, prop, { ...d, set });
+      }
 
-    document.addEventListener("click", onClick, true);
-    document.addEventListener("submit", onSubmit, true);
+      /* Backstop: frames the parser builds from markup, and anything put
+         in place some other way. Runs at the next microtask checkpoint —
+         before the page's next script. */
+      new W.MutationObserver((records) => {
+        for (const r of records) for (const n of r.addedNodes) adoptIn(n);
+      }).observe(D, { childList: true, subtree: true });
+      D.querySelectorAll(FRAMES).forEach(adoptFrame);
+    } catch { /* non-fatal */ }
+  }
 
-    /* An anchor that was never put in the document dispatches its click to
-       nobody, so the listener above never sees it — and Chrome opens the
-       tab all the same. Building one and clicking it is the usual way to
-       do this from script, so the element's own click() is the only place
-       it can be caught. A connected anchor is left to the listener, which
-       cancels the navigation without swallowing the event. */
-    const anchorClick = HTMLAnchorElement.prototype.click;
-    HTMLAnchorElement.prototype.click = mask(function () {
-      if (!this.isConnected && hijacks(this)) return;
-      return anchorClick.apply(this, arguments);
-    }, anchorClick);
-
-    /* form.submit() fires no submit event at all, so the listener cannot
-       see that one either. Nothing else is listening for it by definition,
-       which makes returning early safe here. */
-    const formSubmit = HTMLFormElement.prototype.submit;
-    HTMLFormElement.prototype.submit = mask(function () {
-      if (hijacks(this)) return;
-      return formSubmit.apply(this, arguments);
-    }, formSubmit);
-  } catch { /* locked down; leave the page as it is */ }
+  install(window);
 })();
