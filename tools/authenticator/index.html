@@ -43,6 +43,10 @@
        /shared/ui.css. */
 
 
+    /* Desktop two-up: the account list runs down the left, Add and Backup
+       stack beside it. */
+    @media (min-width: 1000px) { .hero + .card { grid-row: span 2; } }
+
     .add-body { margin-top: 0.85rem; }
     .add-panel { display: none; }
     .add-panel--active { display: block; }
@@ -143,7 +147,7 @@
     </div>
   </header>
 
-  <main class="app-main">
+  <main class="app-main tool-layout--split">
     <div class="hero">
       <div class="hero__icon"><span class="material-icons" aria-hidden="true">verified_user</span></div>
       <h1 class="hero__title">Authenticator</h1>

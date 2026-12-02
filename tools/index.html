@@ -44,8 +44,20 @@
        cards, hero, fields and the rest from /shared/ui.css. */
 
 
-    /* ── Tool grid ── */
-    .tool-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 0.75rem; }
+    /* ── Tool grid ──
+       A fixed column count per width, not auto-fill: auto-fill keeps empty
+       tracks, so a three-tool section on a wide screen left a hole where a
+       fourth card would go and the grid looked like it stopped short. */
+    .tool-grid { display: grid; grid-template-columns: 1fr; gap: 0.75rem; }
+    @media (min-width: 600px)  { .tool-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @media (min-width: 1000px) { .tool-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; } }
+    @media (min-width: 1000px) {
+      .tool-card { padding: 1.25rem 1.25rem 1.35rem; }
+      .tool-card__icon { width: 48px; height: 48px; }
+      .tool-card__title { font-size: 1rem; }
+      .tool-card__desc { font-size: 0.85rem; }
+      .tool-section-heading { margin-top: 2.25rem; }
+    }
 
     .tool-card {
       position: relative;

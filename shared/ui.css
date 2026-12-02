@@ -1549,3 +1549,50 @@ a.btn[href] {
 /* Was a hardcoded hex plus three overrides to swap it per theme. */
 .config-feedback--ok  { color: var(--md-success); }
 .config-feedback--err { color: var(--md-error); }
+
+/* ── Desktop layout ────────────────────────────────────────────────────
+   Pages fill the window; on a wide one that means the phone layout's
+   single centred column would stretch a form across a monitor. From
+   1000px (where chrome.css swaps the bottom bar for a rail):
+   - the hero becomes a compact, left-aligned page header — icon beside
+     the title, not a big centred splash above everything;
+   - tool pages marked .tool-layout--split lay their cards out two-up, so
+     the form sits beside its output rather than stretched above it;
+   - pages marked .tool-layout--search keep one column (a search bar and a
+     list of results read best full width) but cap their line length. */
+@media (min-width: 1000px) {
+  /* Room for the rail (chrome.css); here because "html, body { padding: 0 }"
+     above would otherwise win. */
+  body { padding-left: var(--rail-w); }
+  .app-main { padding-top: 1.5rem; padding-left: 2rem; padding-right: 2rem; }
+
+  .hero {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    column-gap: 1rem;
+    align-items: center;
+    text-align: left;
+    padding: 0 0 1.5rem;
+  }
+  .hero__icon { grid-row: span 2; margin: 0; }
+  .hero__title { margin: 0 0 0.15rem; align-self: end; }
+  .hero__sub { align-self: start; }
+
+  .tool-layout--split {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1rem;
+    align-content: start;
+    align-items: start;
+  }
+  .tool-layout--split > .hero,
+  .tool-layout--split > .note-card,
+  .tool-layout--split > .tool-layout__full { grid-column: 1 / -1; }
+  .app-main.tool-layout--split > * { margin: 0; }
+
+  .tool-layout--search > :not(.hero) { max-width: 1100px; }
+
+  .note-card { max-width: 900px; }
+
+  .snackbar { left: calc(50% + var(--rail-w) / 2); bottom: calc(1.5rem + env(safe-area-inset-bottom)); }
+}

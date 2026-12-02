@@ -209,3 +209,36 @@
 
 
 
+
+/* ── Desktop: navigation rail (M3 NavigationRail) ──────────────────────
+   On a wide window the bottom bar is a phone pattern stretched across a
+   monitor — three targets a metre apart. From 1000px the same .bottom-nav
+   becomes a vertical rail down the left edge, under the top bar, and the
+   page reserves its width instead of the bar's height. The markup is the
+   same on every page; only this changes. On live.html the mini player
+   stays in .bottom-dock, now starting where the rail ends. */
+@media (min-width: 1000px) {
+  :root {
+    --rail-w: 88px;
+    --content-bottom: calc(1.5rem + env(safe-area-inset-bottom));
+  }
+  /* The top bar still spans the whole window, rail included. */
+  .top-bar { margin-left: calc(-1 * var(--rail-w)); padding-left: calc(0.75rem + env(safe-area-inset-left)); padding-right: calc(0.75rem + env(safe-area-inset-right)); }
+  .bottom-dock { left: var(--rail-w); }
+  .bottom-nav {
+    position: fixed;
+    top: calc(var(--topbar-h) + env(safe-area-inset-top));
+    left: 0;
+    bottom: 0;
+    width: var(--rail-w);
+    flex-direction: column;
+    justify-content: flex-start;
+    gap: 0.75rem;
+    padding: 1rem 0 calc(1rem + env(safe-area-inset-bottom)) env(safe-area-inset-left);
+    border-top: none;
+    border-right: 1px solid var(--border);
+  }
+  .bottom-nav__item { flex: 0 0 auto; gap: 4px; min-height: 56px; }
+  .bottom-nav__icon-wrap { height: 32px; }
+  .bottom-nav__label { font-size: 0.72rem; }
+}
