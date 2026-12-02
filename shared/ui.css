@@ -39,20 +39,19 @@ button, a, [role="button"], label { touch-action: manipulation; -webkit-tap-high
 
 .app { flex: 1; display: flex; flex-direction: column; min-height: 0; }
 
-/* The scrolling element. Horizontal padding (rather than max-width +
-   margin: 0 auto) does the content-column centering: .app-main is what
-   scrolls, so a max-width on it would strand its scrollbar at the edge of
-   the narrow column instead of the window edge on a wide viewport.
-   --content-max is per-page; the bottom padding clears the fixed nav. */
+/* The scrolling element. Content fills the window width, the same as the
+   .view screens on Search and Live; the bottom padding clears the fixed
+   nav. */
 .app-main {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
   scrollbar-width: none;
   padding:
-    1.25rem
-    max(1rem, calc((100% - var(--content-max, 640px)) / 2))
-    var(--content-bottom);
+    0.75rem
+    calc(0.9rem + env(safe-area-inset-right))
+    var(--content-bottom)
+    calc(0.9rem + env(safe-area-inset-left));
 }
 .app-main::-webkit-scrollbar { display: none; }
 
