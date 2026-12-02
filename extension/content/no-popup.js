@@ -123,6 +123,10 @@
   } catch { /* non-fatal: only the disguise is lost */ }
 
   const mask = (replacement, original) => {
+    /* Wrapping something already wrapped (FeaturePolicy and
+       PermissionsPolicy can be one interface under two names) must still
+       show the true native, not the first wrapper's source. */
+    if (shownAs.has(original)) original = shownAs.get(original);
     shownAs.set(replacement, original);
     try {
       Object.defineProperty(replacement, "name", { configurable: true, value: original.name });
@@ -166,14 +170,60 @@
     }
   } catch { /* non-fatal */ }
 
+  /* Permissions/Feature Policy: a sandboxed document loses
+     focus-without-user-activation, so `document.featurePolicy
+     .allowsFeature("focus-without-user-activation")` is false in one and
+     true outside — a ready-made sandbox test. Report the feature as it
+     would be unsandboxed: allowed wherever the policy lists it at all. */
+  try {
+    const FEATURE = "focus-without-user-activation";
+    for (const P of new Set([window.FeaturePolicy, window.PermissionsPolicy])) {
+      if (!P?.prototype) continue;
+      const proto = P.prototype;
+      const { allowsFeature, allowedFeatures, features } = proto;
+      const known = (self) => { try { return features.call(self).includes(FEATURE); } catch { return false; } };
+      if (allowsFeature) proto.allowsFeature = mask({ allowsFeature(feature, origin) {
+        if (feature === FEATURE && known(this) && (origin === undefined || String(origin) === location.origin || String(origin) === document.domain)) return true;
+        return allowsFeature.apply(this, arguments);
+      } }.allowsFeature, allowsFeature);
+      if (allowedFeatures) proto.allowedFeatures = mask({ allowedFeatures() {
+        const list = allowedFeatures.apply(this, arguments);
+        if (Array.isArray(list) && !list.includes(FEATURE) && known(this)) {
+          const i = list.findIndex((f) => f > FEATURE);
+          list.splice(i < 0 ? list.length : i, 0, FEATURE);
+        }
+        return list;
+      } }.allowedFeatures, allowedFeatures);
+      if (proto.getAllowlistForFeature) {
+        const getAllow = proto.getAllowlistForFeature;
+        proto.getAllowlistForFeature = mask({ getAllowlistForFeature(feature) {
+          const list = getAllow.apply(this, arguments);
+          if (feature === FEATURE && Array.isArray(list) && !list.length && known(this)) return ["*"];
+          return list;
+        } }.getAllowlistForFeature, getAllow);
+      }
+    }
+  } catch { /* non-fatal */ }
+
   /* ── The decoy ───────────────────────────────────────────────────── */
   try {
     const open = window.open;
 
+    /* A method, not a function expression: like the native open it then
+       has no .prototype and throws "is not a constructor" under `new`.
+       And as natively, noopener/noreferrer hand back null — the opener
+       is told nothing either way, so nothing is given away by matching. */
+    const decoy = {
+      open(url, target, features) {
+        if (/(^|,)\s*no(opener|referrer)\s*(=\s*(1|yes|true))?\s*(,|$)/i.test(String(features ?? ""))) return null;
+        return makeWindow();
+      },
+    }.open;
     Object.defineProperty(window, "open", {
       configurable: true,
       writable: true,
-      value: mask(function () { return makeWindow(); }, open),
+      enumerable: true,
+      value: mask(decoy, open),
     });
 
   } catch { /* locked down; leave the page as it is */ }

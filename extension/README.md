@@ -97,6 +97,15 @@ frame:
 | `Object.prototype.toString.call(window.open(...))` | `"[object Object]"` (the decoy) | `"[object Window]"` |
 | `document.domain = document.domain` in a blank frame the embed creates | Threw "not a suffix of ''" (2.0.1 compared against the blank frame's empty hostname) | Succeeds, against the inherited domain |
 | `document.requestStorageAccess()` | Rejects at once | Behaves as unsandboxed (`allow-storage-access-by-user-activation` is in the flags) |
+| `document.featurePolicy.allowsFeature("focus-without-user-activation")`, `allowedFeatures()`, `getAllowlistForFeature()` | `false` / missing / `[]` — a sandbox drops that feature | Reported as unsandboxed |
+| `new window.open()`, `"prototype" in window.open` | Constructs; `true` (2.0.2's decoy was a plain function) | "is not a constructor"; `false` — same as native |
+| `window.open(url, "_blank", "noopener")` | A window (2.0.2's decoy) | `null`, as native |
+
+These were found by running a battery of about sixty checks — popups,
+`document.domain`, storage, permissions, feature policy, workers, and
+blank, `srcdoc`, `blob:`, `data:` and cross-origin child frames — inside a
+sandboxed test frame with the extension and an unsandboxed one without
+it, and diffing the two. Every answer matches as of 2.0.3.
 
 Each was checked against the same page outside the player: every answer
 matches.
