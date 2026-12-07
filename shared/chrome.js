@@ -390,9 +390,10 @@ window.BQChrome = (function () {
 
 
 
+
   /* ═══════════════ Error text ═══════════════
      Several tools show an error message that came from somewhere else —
-     SauceNAO, Cloudflare's edge, Adobe Fonts, an exchange-rate API. Those
+     SauceNAO, Cloudflare's edge, Adobe Fonts, a torrent indexer. Those
      are not reliably the one clean sentence the UI assumes they are:
      SauceNAO's "You need an Image!" reply is a fragment of its own HTML
      error page (tags, entities, a "GO BACK TO START" link and a couple of
@@ -424,7 +425,7 @@ window.BQChrome = (function () {
 
   /* opts.punctuate: false leaves the terminal full stop off, for the
      callers that drop the result into the middle of their own sentence
-     ("Couldn't refresh rates (…)"), where one reads as a typo. */
+     ("Search failed (…)"), where one reads as a typo. */
   function cleanMessage(raw, fallback, opts) {
     const fb = fallback || "Something went wrong.";
     let s = raw;

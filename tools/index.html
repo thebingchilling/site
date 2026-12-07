@@ -35,6 +35,13 @@
        same-origin: fonts are always fetched in CORS mode. -->
   <link rel="preload" href="/shared/fonts/MaterialIcons-Regular.woff2" as="font" type="font/woff2" crossorigin />
   <script src="/shared/theme-init.js"></script>
+  <script src="/shared/nav-init.js"></script>
+  <!-- The other two tabs are fetched ahead of time (and prerendered once
+       the pointer heads for one), so switching tabs is instant. -->
+  <script type="speculationrules">
+  {"prefetch":[{"urls":["/","/live","/tools/"],"eagerness":"eager"}],
+   "prerender":[{"urls":["/","/live","/tools/"],"eagerness":"moderate"}]}
+  </script>
   <link rel="stylesheet" href="/shared/tokens.css" />
   <link rel="stylesheet" href="/shared/chrome.css" />
   <link rel="stylesheet" href="/shared/ui.css" />
@@ -142,6 +149,9 @@
 </head>
 <body>
 <div class="app">
+  <!-- Unified top bar: identical markup on Media, Live and Tools, so the
+       cross-document view transition holds it perfectly still while only
+       the page underneath changes (see chrome.css). -->
   <header class="top-bar">
     <div class="top-bar__brand">
       <span class="top-bar__name">🍦 Bingqilin</span>
@@ -150,6 +160,9 @@
       <button id="themeToggleBtn" class="icon-btn" type="button" aria-label="Theme: System (tap to change)" title="Theme">
         <span class="material-icons" aria-hidden="true" id="themeToggleIcon">brightness_auto</span>
       </button>
+      <!-- Tools has no settings; this keeps the slot so the bar's buttons
+           sit exactly where they do on Media and Live. -->
+      <span class="icon-btn top-bar__slot" aria-hidden="true"></span>
     </div>
   </header>
 
@@ -169,14 +182,6 @@
         </span>
         <span class="material-icons tool-card__chevron" aria-hidden="true">chevron_right</span>
       </a>
-      <a class="tool-card" href="/tools/legacy/">
-        <span class="tool-card__icon"><span class="material-icons" aria-hidden="true">key</span></span>
-        <span class="tool-card__body">
-          <span class="tool-card__title">Legacy algorithm</span>
-          <span class="tool-card__desc">Legacy serial and activation code generator.</span>
-        </span>
-        <span class="material-icons tool-card__chevron" aria-hidden="true">chevron_right</span>
-      </a>
       <a class="tool-card" href="/tools/pdf/">
         <span class="tool-card__icon"><span class="material-icons" aria-hidden="true">lock_open</span></span>
         <span class="tool-card__body">
@@ -189,14 +194,6 @@
 
     <h2 class="tool-section-heading"><span class="material-icons" aria-hidden="true">open_in_new</span>External</h2>
     <div class="tool-grid">
-      <a class="tool-card" href="/tools/currency/">
-        <span class="tool-card__icon"><span class="material-icons" aria-hidden="true">currency_exchange</span></span>
-        <span class="tool-card__body">
-          <span class="tool-card__title">Currency converter</span>
-          <span class="tool-card__desc">Convert to your currency with a live exchange rate, and a rate based on local spending power.</span>
-        </span>
-        <span class="material-icons tool-card__chevron" aria-hidden="true">chevron_right</span>
-      </a>
       <a class="tool-card" href="/tools/saucenao/">
         <span class="tool-card__icon"><span class="material-icons" aria-hidden="true">image_search</span></span>
         <span class="tool-card__body">

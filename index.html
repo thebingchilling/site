@@ -40,6 +40,13 @@
        same-origin: fonts are always fetched in CORS mode. -->
   <link rel="preload" href="/shared/fonts/MaterialIcons-Regular.woff2" as="font" type="font/woff2" crossorigin />
   <script src="/shared/theme-init.js"></script>
+  <script src="/shared/nav-init.js"></script>
+  <!-- The other two tabs are fetched ahead of time (and prerendered once
+       the pointer heads for one), so switching tabs is instant. -->
+  <script type="speculationrules">
+  {"prefetch":[{"urls":["/","/live","/tools/"],"eagerness":"eager"}],
+   "prerender":[{"urls":["/","/live","/tools/"],"eagerness":"moderate"}]}
+  </script>
   <link rel="stylesheet" href="/shared/tokens.css" />
   <link rel="stylesheet" href="/shared/chrome.css" />
   <link rel="stylesheet" href="/shared/ui.css" />
@@ -70,7 +77,14 @@
 
     /* playerTitle can be a full movie or show name — let it wrap rather
        than truncating to one ellipsized line that hides most of it. */
-    #playerTitle { white-space: normal; overflow: visible; text-overflow: clip; }
+    #playerTitle { white-space: normal; overflow: hidden; text-overflow: clip;
+      display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+    /* The Player screen doesn't scroll, so the now-playing
+       card keeps to a few lines rather than pushing the video off screen. */
+    #viewPlayer .now-playing-card__overview {
+      display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
+    }
+    @media (max-height: 560px) { #viewPlayer .now-playing-card__overview { display: none; } }
 
     /* ── Share button (M3 tonal, compact) ── */
     .share-btn {
@@ -121,11 +135,35 @@
     .discover { display: flex; flex-direction: column; gap: 1.25rem; margin-bottom: 0.5rem; }
     .discover__section { display: flex; flex-direction: column; gap: 0.5rem; }
     .discover__header { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
-    .discover__title {
-      margin: 0;
-      font: var(--type-title-small);
-      letter-spacing: var(--track-title-small);
-      color: var(--text);
+    /* Feed switcher: one horizontally scrolling strip of chips, bled to
+       the screen edges on a phone so it reads as swipeable. */
+    .discover__chips {
+      display: flex;
+      gap: 0.45rem;
+      overflow-x: auto;
+      scroll-snap-type: x proximity;
+      margin: 0 calc(-0.9rem - env(safe-area-inset-right)) 0.25rem calc(-0.9rem - env(safe-area-inset-left));
+      padding: 0.2rem calc(0.9rem + env(safe-area-inset-right)) 0.35rem calc(0.9rem + env(safe-area-inset-left));
+      scroll-padding-inline: 0.9rem;
+      overscroll-behavior-x: contain;
+    }
+    .discover__chip { flex-shrink: 0; scroll-snap-align: start; white-space: nowrap; }
+    @media (min-width: 1000px) {
+      .discover__chips { flex-wrap: wrap; overflow: visible; margin: 0 0 0.35rem; padding: 0.2rem 0 0.35rem; }
+    }
+    .discover__more {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.5rem;
+      min-height: 56px;
+      padding: 0.5rem 0;
+    }
+    .discover__more:empty { min-height: 0; padding: 0; }
+    .discover__more-text {
+      font: var(--type-body-small);
+      letter-spacing: var(--track-body-small);
+      color: var(--text-faint);
     }
 
     /* ── Episode search ──
@@ -698,11 +736,6 @@
     /* Opens upward and from the left: it sits at the foot of the settings
        sheet, where a menu dropping down would run off the bottom. Its
        items carry icons, unlike the source menu's check-only ones. */
-    .ext-menu-wrap { display: inline-block; }
-    .ext-menu-btn__caret { margin: 0 -0.3rem 0 0.1rem; }
-    .ext-menu { top: auto; bottom: calc(100% + 6px); left: 0; right: auto; min-width: 220px; }
-    .ext-menu .menu__item { text-decoration: none; }
-    .ext-menu .menu__item .material-icons { visibility: visible; color: var(--text-muted); }
     .source-form input[type=text][aria-invalid="true"] { border-color: var(--md-error); box-shadow: var(--el1), inset 0 0 0 1px var(--md-error); }
     .source-form__error {
       margin: 0;
@@ -714,21 +747,18 @@
 </head>
 <body>
 <div class="app">
+  <!-- Unified top bar: identical markup on Media, Live and Tools, so the
+       cross-document view transition holds it perfectly still while only
+       the page underneath changes (see chrome.css). -->
   <header class="top-bar">
     <div class="top-bar__brand">
       <span class="top-bar__name">🍦 Bingqilin</span>
     </div>
     <div class="top-bar__actions">
-      <div class="menu-wrap source-menu-wrap">
-        <button id="topSourceBtn" class="icon-btn hidden" type="button" aria-label="Switch player source" title="Source" aria-haspopup="true" aria-expanded="false">
-          <span class="material-icons" aria-hidden="true">swap_horiz</span>
-        </button>
-        <div id="sourceMenu" class="menu source-menu hidden" role="menu" aria-label="Player source"></div>
-      </div>
       <button id="themeToggleBtn" class="icon-btn" type="button" aria-label="Theme: System (tap to change)" title="Theme">
         <span class="material-icons" aria-hidden="true" id="themeToggleIcon">brightness_auto</span>
       </button>
-      <button id="settingsBtn" class="icon-btn" type="button" aria-label="Settings">
+      <button id="settingsBtn" class="icon-btn" type="button" aria-label="Settings" title="Settings">
         <span class="material-icons" aria-hidden="true">settings</span>
       </button>
     </div>
@@ -789,15 +819,17 @@
         </div>
       </div>
       <h2 id="playerTitle" class="view-title" style="margin:0 0 0.35rem;"></h2>
-      <div class="player-wrap" id="playerWrap">
-        <div id="playerOverlay" class="player-overlay" role="status" aria-live="polite">
-          <span class="material-icons" aria-hidden="true" id="playerOverlayIcon">smart_display</span>
-          <span id="playerOverlayText" class="player-overlay__text">Loading player…</span>
-          <button id="playerOverlayBtn" class="btn btn--sm hidden" type="button"></button>
+      <div class="player-stage">
+        <div class="player-wrap" id="playerWrap">
+          <div id="playerOverlay" class="player-overlay" role="status" aria-live="polite">
+            <span class="material-icons" aria-hidden="true" id="playerOverlayIcon">smart_display</span>
+            <span id="playerOverlayText" class="player-overlay__text">Loading player…</span>
+            <button id="playerOverlayBtn" class="btn btn--sm hidden" type="button"></button>
+          </div>
+          <iframe id="playerFrame" src="" loading="lazy" allowfullscreen webkitallowfullscreen mozallowfullscreen
+            allow="autoplay; fullscreen; encrypted-media; picture-in-picture; clipboard-write"
+            referrerpolicy="no-referrer" title="Video player"></iframe>
         </div>
-        <iframe id="playerFrame" src="" loading="lazy" allowfullscreen webkitallowfullscreen mozallowfullscreen
-          allow="autoplay; fullscreen; encrypted-media; picture-in-picture; clipboard-write"
-          referrerpolicy="no-referrer" title="Video player"></iframe>
       </div>
 
       <div id="epCard" class="now-playing-card hidden">
@@ -923,36 +955,21 @@
       </div>
     </div>
 
-    <!-- Popup blocker -->
-    <div class="sheet__section">
-      <div class="sheet__section-label">Popup blocker</div>
-      <p class="sheet__hint">
-        Sources open their own tabs and ad windows. This closes them, on the
-        player only — no settings, nothing to configure. It also lets Live
-        play the TVNZ channels, which won't load without it.
-      </p>
-      <!-- Behind a menu so a stray tap in the sheet doesn't start a download. -->
-      <div class="menu-wrap ext-menu-wrap">
-        <button id="extMenuBtn" class="btn btn--primary btn--sm" type="button"
-                aria-haspopup="menu" aria-expanded="false" aria-controls="extMenu">
-          <span class="material-icons" aria-hidden="true">download</span>Download extension
-          <span class="material-icons ext-menu-btn__caret" aria-hidden="true">arrow_drop_down</span>
-        </button>
-        <div id="extMenu" class="menu ext-menu hidden" role="menu" aria-label="Download extension">
-          <a class="menu__item" role="menuitem" href="/downloads/bingqilin-popup-blocker.zip"
-             download="bingqilin-popup-blocker.zip">
-            <span class="material-icons" aria-hidden="true">folder_zip</span><span>.zip — load unpacked</span>
-          </a>
-          <a class="menu__item" role="menuitem" href="/downloads/bingqilin-popup-blocker.crx"
-             download="bingqilin-popup-blocker.crx">
-            <span class="material-icons" aria-hidden="true">extension</span><span>.crx</span>
-          </a>
+    <!-- Popup blocker extension: one small, collapsed line, so nothing in
+         it can be hit by a stray tap until it is deliberately opened. -->
+    <details class="ext-disclosure">
+      <summary class="ext-disclosure__summary">
+        <span class="material-icons" aria-hidden="true">extension</span>Popup blocker extension
+        <span class="material-icons ext-disclosure__caret" aria-hidden="true">expand_more</span>
+      </summary>
+      <div class="ext-disclosure__body">
+        <p class="ext-disclosure__hint">Closes the tabs and ad windows sources open, on the player only, and lets Live play the TVNZ channels. Chrome or Edge.</p>
+        <div class="ext-disclosure__links">
+          <a href="/downloads/bingqilin-popup-blocker.zip" download="bingqilin-popup-blocker.zip">.zip — load unpacked</a>
+          <a href="/downloads/bingqilin-popup-blocker.crx" download="bingqilin-popup-blocker.crx">.crx</a>
         </div>
       </div>
-    </div>
-
-    </div>
-    </div>
+    </details>
   </div>
 </div>
 
@@ -1058,7 +1075,7 @@ async function initSources(data) {
 
 async function reapplySources(data) {
   await initSources(data);
-  renderSourceList(); updateSourceMenuButton(); reloadCurrentPlayerIfActive();
+  renderSourceList(); reloadCurrentPlayerIfActive();
 }
 
 /* ═══════════════════════════════════════════════════════
@@ -1087,7 +1104,6 @@ const tmdbSearch = (q, s)    => tmdbFetch("/search/multi",         { query: q, i
 const tmdbMovie  = (id, s)   => tmdbFetch(`/movie/${id}`,          { language: "en-US" }, s);
 const tmdbTV     = (id, s)   => tmdbFetch(`/tv/${id}`,             { language: "en-US" }, s);
 const tmdbSeason = (id, n, s)=> tmdbFetch(`/tv/${id}/season/${n}`, { language: "en-US" }, s);
-const tmdbTrending = (s)      => tmdbFetch("/trending/all/week",    { language: "en-US" }, s);
 
 /* ═══════════════════════════════════════════════════════
    SCENE RELEASES
@@ -1461,8 +1477,15 @@ function setView(name) {
   // View Transitions API: gives Search↔Detail↔Player the fade-through motion
   // a native screen navigation has, instead of an instant display:none swap.
   // Pure progressive enhancement — unsupported browsers just run apply().
-  if (document.startViewTransition) document.startViewTransition(apply);
-  else apply();
+  // Nothing to animate when the view is already the one showing (as on
+  // every load) — and starting one then would collide with the tab-switch
+  // transition that's still bringing the page in.
+  const target = { search: viewSearch, detail: viewDetail, player: viewPlayer }[name];
+  if (target && target.classList.contains("view--active")) { apply(); return; }
+  if (document.startViewTransition && !document.activeViewTransition) {
+    // ready rejects when a transition is skipped; that's not an error here.
+    document.startViewTransition(apply).ready.catch(() => {});
+  } else apply();
 }
 
 /* ═══════════════════════════════════════════════════════
@@ -1577,15 +1600,6 @@ function buildPlayerUrl({ mediaType, tmdbId, season = 1, episode = 1 }) {
   return url;
 }
 
-/* ── Quick source-switch menu (top bar) ──────────────────────────────
-   A fast, always-reachable way to change sources — from Search, Detail,
-   or mid-playback — instead of burying it inside the full Settings sheet.
-   Shown once there's more than one source configured. ── */
-const topSourceBtn = $("topSourceBtn");
-const sourceMenu = $("sourceMenu");
-function updateSourceMenuButton() {
-  topSourceBtn.classList.toggle("hidden", SOURCES.length < 2);
-}
 // Reloads whatever's currently playing through the (possibly just-changed)
 // active source — routed through loadPlayer(), not a bare playerFrame.src
 // set, so the popup-gate re-arms for the freshly-loaded document too.
@@ -1594,49 +1608,12 @@ function reloadCurrentPlayerIfActive() {
   loadPlayer({ mediaType: currentPlayer.mediaType, id: currentPlayer.id, season: currentPlayer.season,
     episode: currentPlayer.episode, label: currentPlayer.label });
 }
-function renderSourceMenu() {
-  sourceMenu.innerHTML = SOURCES.map((src, i) => `
-    <button type="button" class="menu__item source-menu__item${i === activeSourceIdx ? " menu__item--active" : ""}" role="menuitemradio" aria-checked="${i === activeSourceIdx}" data-idx="${i}">
-      <span class="material-icons" aria-hidden="true">check</span><span>${esc(src.name)}</span>
-    </button>`).join("");
-  sourceMenu.querySelectorAll(".source-menu__item").forEach(item => {
-    item.addEventListener("click", () => {
-      const i = Number(item.dataset.idx);
-      setActiveSource(i); updateSourceMenuButton(); closeSourceMenu();
-      reloadCurrentPlayerIfActive();
-    });
-  });
-}
-function openSourceMenu() {
-  if (SOURCES.length < 2) return;
-  renderSourceMenu();
-  sourceMenu.classList.remove("hidden");
-  topSourceBtn.setAttribute("aria-expanded", "true");
-}
-function closeSourceMenu() {
-  sourceMenu.classList.add("hidden");
-  topSourceBtn.setAttribute("aria-expanded", "false");
-}
-topSourceBtn.addEventListener("click", () => {
-  if (sourceMenu.classList.contains("hidden")) openSourceMenu(); else closeSourceMenu();
-});
-document.addEventListener("click", e => {
-  if (!sourceMenu.classList.contains("hidden") && !e.target.closest(".source-menu-wrap")) closeSourceMenu();
-});
-document.addEventListener("keydown", e => {
-  if (e.key !== "Escape" || sourceMenu.classList.contains("hidden")) return;
-  // Escape closes the menu and nothing else. Without this the view-level
-  // Escape handler further down ran on the same keypress, so dismissing
-  // the menu also navigated out of the Player.
-  e.stopImmediatePropagation();
-  closeSourceMenu();
-});
 
 function loadPlayer({ mediaType, id, season, episode, label, rolledEpData = null }) {
   if (viewDetail.classList.contains("view--active")) detailScrollTop = viewDetail.scrollTop;
 
   const url = buildPlayerUrl({ mediaType, tmdbId: id, season, episode });
-  updateSourceMenuButton();
+ 
 
   // getAttribute, not .src: the property resolves "" against the document
   // URL, so an empty frame reads back as the page's own address and never
@@ -2269,42 +2246,184 @@ function initEpisodeFilter(tvId) {
 }
 
 /* ═══════════════════════════════════════════════════════
-   IDLE SCREEN
+   IDLE SCREEN — BROWSE
    ─────────────────────────────────────────────────────
-   With no query typed, the app used to show one illustration and nothing
-   else — which is the first thing anyone sees on opening it. The two
-   things most likely to be why they opened it go here instead: what they
-   were part-way through, and what is popular this week. Both are purely
-   additive; the search box behaves exactly as before, and if TMDB's
-   trending call fails the section is simply absent.
+   With no query typed, the Search screen is a browsable feed rather than
+   a single fixed row: a strip of feed chips (trending today / this week,
+   popular, in cinemas, upcoming, airing, top rated…) above one grid that
+   keeps loading as you scroll — TMDB pages through hundreds of titles,
+   so nothing is capped at a handful. The chosen feed is remembered.
+   Purely additive: the search box behaves exactly as before, and if TMDB
+   fails the feed shows a retry instead of taking search down with it.
 ═══════════════════════════════════════════════════════ */
-let trendingItems = [];
+const tmdbTrending = (path, page, s) => tmdbFetch(path, { language: "en-US", page }, s);
+const DISCOVER_FEEDS = [
+  { id: "trending-day",   label: "Trending today",   path: "/trending/all/day" },
+  { id: "trending-week",  label: "Trending this week", path: "/trending/all/week" },
+  { id: "trending-movie", label: "Trending movies",  path: "/trending/movie/week", type: "movie" },
+  { id: "trending-tv",    label: "Trending TV",      path: "/trending/tv/week",    type: "tv" },
+  { id: "popular-movie",  label: "Popular movies",   path: "/movie/popular",       type: "movie" },
+  { id: "popular-tv",     label: "Popular TV",       path: "/tv/popular",          type: "tv" },
+  { id: "now-playing",    label: "In cinemas",       path: "/movie/now_playing",   type: "movie" },
+  { id: "upcoming",       label: "Upcoming",         path: "/movie/upcoming",      type: "movie" },
+  { id: "airing-today",   label: "Airing today",     path: "/tv/airing_today",     type: "tv" },
+  { id: "on-the-air",     label: "On TV this week",  path: "/tv/on_the_air",       type: "tv" },
+  { id: "top-movie",      label: "Top rated movies", path: "/movie/top_rated",     type: "movie" },
+  { id: "top-tv",         label: "Top rated TV",     path: "/tv/top_rated",        type: "tv" },
+];
+const DISCOVER_KEY = "bq_discover_feed";
+const DISCOVER_MAX_PAGES = 500; // TMDB's own ceiling for list endpoints
 
-function buildDiscoverSection(title, cards) {
-  const sec  = document.createElement("section"); sec.className = "discover__section";
-  const head = document.createElement("div");     head.className = "discover__header";
-  const h    = document.createElement("h2");      h.className = "discover__title"; h.textContent = title;
-  head.appendChild(h);
-  const grid = document.createElement("div"); grid.className = "results-grid"; grid.setAttribute("role", "list");
-  cards.forEach(c => grid.appendChild(c));
-  sec.appendChild(head); sec.appendChild(grid);
-  return sec;
+const discover = {
+  feed: (() => {
+    try { const id = localStorage.getItem(DISCOVER_KEY); if (DISCOVER_FEEDS.some(f => f.id === id)) return id; } catch (e) {}
+    return "trending-week";
+  })(),
+  page: 0, totalPages: 1, seen: new Set(), loading: false, failed: false, seq: 0,
+  grid: null, more: null, chips: null, observer: null,
+};
+const discoverFeed = () => DISCOVER_FEEDS.find(f => f.id === discover.feed) || DISCOVER_FEEDS[0];
+
+function buildDiscoverDom() {
+  if (discover.grid) return;
+  const sec = document.createElement("section");
+  sec.className = "discover__section"; sec.setAttribute("aria-label", "Browse");
+
+  const chips = document.createElement("div");
+  chips.className = "discover__chips"; chips.setAttribute("role", "group"); chips.setAttribute("aria-label", "Browse feed");
+  DISCOVER_FEEDS.forEach(f => {
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "chip discover__chip"; b.dataset.feed = f.id; b.textContent = f.label;
+    b.setAttribute("aria-pressed", String(f.id === discover.feed));
+    chips.appendChild(b);
+  });
+  chips.addEventListener("click", e => {
+    const b = e.target.closest(".discover__chip"); if (!b) return;
+    selectDiscoverFeed(b.dataset.feed);
+  });
+
+  const grid = document.createElement("div");
+  grid.className = "results-grid"; grid.setAttribute("role", "list"); grid.setAttribute("aria-live", "off");
+
+  const more = document.createElement("div");
+  more.className = "discover__more";
+
+  sec.append(chips, grid, more);
+  discoverArea.appendChild(sec);
+  discover.grid = grid; discover.more = more; discover.chips = chips;
+
+  // Infinite scroll: the footer is the sentinel. Rooted on the Search
+  // view, since that (not the window) is what scrolls.
+  if ("IntersectionObserver" in window) {
+    discover.observer = new IntersectionObserver(entries => {
+      if (entries.some(en => en.isIntersecting)) loadDiscoverPage();
+    }, { root: $("viewSearch"), rootMargin: "0px 0px 800px 0px" });
+    discover.observer.observe(more);
+  }
+  requestAnimationFrame(() => {
+    const active = chips.querySelector('[aria-pressed="true"]');
+    if (active) active.scrollIntoView({ block: "nearest", inline: "center" });
+  });
+}
+
+function renderDiscoverMore() {
+  const m = discover.more; if (!m) return;
+  if (discover.loading) {
+    m.innerHTML = `<span class="discover__more-text">Loading…</span>`;
+  } else if (discover.failed) {
+    m.innerHTML = `<span class="discover__more-text">Couldn't load more from TMDB.</span>
+      <button type="button" class="btn btn--ghost btn--sm" data-act="retry">Retry</button>`;
+    m.querySelector('[data-act="retry"]').onclick = () => { discover.failed = false; loadDiscoverPage(); };
+  } else if (discover.page < discover.totalPages) {
+    // Fallback for when the observer doesn't fire (or isn't supported).
+    m.innerHTML = `<button type="button" class="btn btn--ghost btn--sm" data-act="more">Load more</button>`;
+    m.querySelector('[data-act="more"]').onclick = () => loadDiscoverPage();
+  } else {
+    m.innerHTML = discover.page ? `<span class="discover__more-text">That's everything.</span>` : "";
+  }
+}
+
+function renderDiscoverSkeleton(count = 12) {
+  discover.grid.innerHTML = Array.from({ length: count }, () => `
+    <div class="media-card-skel" aria-hidden="true">
+      <div class="media-card-skel__img skel"></div>
+      <div class="media-card-skel__body">
+        <div class="media-card-skel__line media-card-skel__line--wide skel"></div>
+        <div class="media-card-skel__line media-card-skel__line--narrow skel"></div>
+      </div>
+    </div>`).join("");
+}
+
+async function loadDiscoverPage() {
+  if (discover.loading || discover.failed || discover.page >= discover.totalPages) return;
+  if (searchInput.value.trim()) return;
+  const feed = discoverFeed();
+  const seq = ++discover.seq;
+  const first = discover.page === 0;
+  discover.loading = true; renderDiscoverMore();
+  if (first) renderDiscoverSkeleton();
+  try {
+    const data = await tmdbTrending(feed.path, discover.page + 1);
+    if (seq !== discover.seq) return;
+    discover.page += 1;
+    discover.totalPages = Math.min(Number(data.total_pages) || 1, DISCOVER_MAX_PAGES);
+    if (first) discover.grid.innerHTML = "";
+    const frag = document.createDocumentFragment();
+    (data.results || []).forEach(raw => {
+      const item = feed.type ? { ...raw, media_type: raw.media_type || feed.type } : raw;
+      if ((item.media_type !== "movie" && item.media_type !== "tv") || !item.id) return;
+      // Pages of a live ranking shift between requests, so the same title
+      // can turn up twice; show it once.
+      const key = item.media_type + ":" + item.id;
+      if (discover.seen.has(key)) return;
+      discover.seen.add(key);
+      frag.appendChild(cardFromTmdb(item));
+    });
+    discover.grid.appendChild(frag);
+  } catch (e) {
+    if (seq !== discover.seq) return;
+    discover.failed = true;
+    if (first) discover.grid.innerHTML = "";
+  } finally {
+    if (seq === discover.seq) { discover.loading = false; renderDiscoverMore(); }
+  }
+  if (seq !== discover.seq) return;
+  const anything = discover.grid.children.length > 0;
+  emptyState.classList.toggle("hidden", anything || !discover.failed);
+  // A page that didn't fill the screen leaves the sentinel in view, and an
+  // observer only reports changes — so check once more by hand.
+  requestAnimationFrame(() => {
+    const view = $("viewSearch");
+    if (!discover.more || discoverArea.classList.contains("hidden") || !view.classList.contains("view--active")) return;
+    if (discover.more.getBoundingClientRect().top < view.getBoundingClientRect().bottom + 800) loadDiscoverPage();
+  });
+}
+
+function selectDiscoverFeed(id) {
+  if (!DISCOVER_FEEDS.some(f => f.id === id)) return;
+  discover.chips.querySelectorAll(".discover__chip").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.feed === id)));
+  const active = discover.chips.querySelector(`[data-feed="${id}"]`);
+  if (active) active.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "center" });
+  if (id === discover.feed && discover.page) return;
+  discover.feed = id;
+  try { localStorage.setItem(DISCOVER_KEY, id); } catch (e) {}
+  discover.seq++; // drops any in-flight page of the old feed
+  Object.assign(discover, { page: 0, totalPages: 1, loading: false, failed: false });
+  discover.seen.clear();
+  // Back to the top of the feed, keeping the chip strip where it is.
+  const view = $("viewSearch");
+  const top = discoverArea.offsetTop - parseFloat(getComputedStyle(view).paddingTop || 0);
+  if (view.scrollTop > top) view.scrollTop = top;
+  loadDiscoverPage();
 }
 
 function renderDiscover() {
   // Only ever visible on the idle Search screen; a query owns the grid.
-  if (searchInput.value.trim()) { discoverArea.classList.add("hidden"); discoverArea.innerHTML = ""; return; }
-  discoverArea.innerHTML = "";
-
-  if (trendingItems.length) {
-    discoverArea.appendChild(buildDiscoverSection("Trending this week", trendingItems.map(cardFromTmdb)));
-  }
-
-  const any = discoverArea.children.length > 0;
-  discoverArea.classList.toggle("hidden", !any);
-  // The stock illustration is the fallback for a genuinely empty idle
-  // screen (no history yet, trending unavailable), not a fixture.
-  emptyState.classList.toggle("hidden", any);
+  if (searchInput.value.trim()) { discoverArea.classList.add("hidden"); return; }
+  buildDiscoverDom();
+  discoverArea.classList.remove("hidden");
+  emptyState.classList.toggle("hidden", discover.grid.children.length > 0 || !discover.failed);
+  if (!discover.page) loadDiscoverPage();
 }
 
 // The no-query state, shared by the three places that return to it.
@@ -2314,23 +2433,13 @@ function showIdleState() {
   renderDiscover();
 }
 
-async function loadTrending() {
-  try {
-    const data = await tmdbTrending();
-    trendingItems = (data.results || [])
-      .filter(i => (i.media_type === "movie" || i.media_type === "tv") && i.id)
-      .slice(0, 12);
-    renderDiscover();
-  } catch (e) { /* a bonus row, not a dependency — search is unaffected */ }
-}
-
 /* ═══════════════════════════════════════════════════════
    SEARCH
 ═══════════════════════════════════════════════════════ */
 async function doSearch(query) {
   if (!query) { showIdleState(); return; }
   emptyState.classList.add("hidden");
-  discoverArea.classList.add("hidden"); discoverArea.innerHTML = "";
+  discoverArea.classList.add("hidden");
   const seq = ++searchSeq; setStatus("Searching…"); renderSearchSkeleton();
   if (searchFetch) searchFetch.abort();
   searchFetch = new AbortController();
@@ -2485,7 +2594,7 @@ function renderSourceList() {
 
     card.addEventListener("click", e => {
       if (e.target.closest(".source-card__btn")) return;
-      setActiveSource(i); renderSourceList(); updateSourceMenuButton();
+      setActiveSource(i); renderSourceList();
       reloadCurrentPlayerIfActive();
     });
     card.addEventListener("keydown", e => { if (e.key==="Enter"||e.key===" ") { e.preventDefault(); card.click(); } });
@@ -2530,7 +2639,7 @@ settingsSheet.addEventListener("click", async e => {
     SOURCES.splice(idx,1);
     if (wasActive === idx)      setActiveSource(Math.max(0, Math.min(idx, SOURCES.length - 1)));
     else if (wasActive > idx)   setActiveSource(wasActive - 1);
-    sourcesSave(SOURCES); renderSourceList(); updateSourceMenuButton();
+    sourcesSave(SOURCES); renderSourceList();
     if (SOURCES.length) focusSourceControl(Math.min(idx, SOURCES.length-1), "delete"); else addSourceBtn.focus(); }
 });
 
@@ -2586,7 +2695,7 @@ sfSave.addEventListener("click", async () => {
   // so it has to be re-evaluated whenever that count changes — otherwise
   // adding a second source leaves it hidden until something else happens
   // to call this.
-  sourcesSave(SOURCES); renderSourceList(); updateSourceMenuButton();
+  sourcesSave(SOURCES); renderSourceList();
   sourceForm.classList.add("hidden"); addSourceBtn.classList.remove("hidden");
 });
 
@@ -2607,28 +2716,9 @@ resetSourcesBtn.addEventListener("click", async () => {
    BQChrome.dialog supplies Escape, the focus trap, focus restore, the
    background scroll lock and dismiss-on-scrim-click. */
 const settingsDialog = BQChrome.dialog(settingsSheet, { initialFocus: () => settingsClose });
-function openSettings()  { closeSourceMenu(); closeExtMenu(); renderSourceList(); settingsDialog.open(); }
+function openSettings()  { renderSourceList(); settingsDialog.open(); }
 function closeSettings() { settingsDialog.close(); }
 
-/* ── Extension download menu ── */
-const extMenuBtn = $("extMenuBtn"), extMenu = $("extMenu");
-function openExtMenu() {
-  extMenu.classList.remove("hidden"); extMenuBtn.setAttribute("aria-expanded", "true");
-  extMenu.querySelector(".menu__item").focus();
-}
-function closeExtMenu() { extMenu.classList.add("hidden"); extMenuBtn.setAttribute("aria-expanded", "false"); }
-extMenuBtn.addEventListener("click", () => { if (extMenu.classList.contains("hidden")) openExtMenu(); else closeExtMenu(); });
-extMenu.addEventListener("click", e => { if (e.target.closest(".menu__item")) closeExtMenu(); });
-document.addEventListener("click", e => {
-  if (!extMenu.classList.contains("hidden") && !e.target.closest(".ext-menu-wrap")) closeExtMenu();
-});
-// On window, in capture: the settings sheet's own Escape handler is on
-// document in capture, and would otherwise close the whole sheet.
-window.addEventListener("keydown", e => {
-  if (e.key !== "Escape" || extMenu.classList.contains("hidden")) return;
-  e.stopPropagation(); e.preventDefault();
-  closeExtMenu(); extMenuBtn.focus();
-}, true);
 settingsBtn.addEventListener("click", openSettings);
 settingsClose.addEventListener("click", closeSettings);
 
@@ -2684,10 +2774,9 @@ try {
   // Recently watched was removed; drop anything it left behind rather than
   // leaving a dead key in storage forever.
   try { localStorage.removeItem("bq_history"); } catch (e) {}
-  updateSourceMenuButton();
+ 
   handleHashRoute();
   renderDiscover();
-  loadTrending();
 })();
 initSwipeBack(document, () => {
   if (!settingsSheet.classList.contains("hidden")) return; // let the sheet's own backdrop/close handle that

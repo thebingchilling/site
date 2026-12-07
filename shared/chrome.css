@@ -47,6 +47,40 @@
 .top-bar { view-transition-name: top-bar; }
 .bottom-dock { view-transition-name: bottom-dock; }
 
+/* Between the three tabs (Media / Live / Tools) the pages behave like one
+   app. The top bar is identical markup on all three, so it doesn't move
+   at all; nav-init.js tags each tab switch "tab-forward" or "tab-back",
+   and only then:
+   - the page body (.app-main) slides in from the side of the tab that was
+     picked while the old one slides away — a shared-axis transition;
+   - the active-tab pill travels from the old tab to the new one;
+   - the window itself (root) doesn't crossfade, so nothing flashes.
+   The names are scoped to those transitions, so the same-document view
+   switches inside Media and Live (Search → Detail → Player) are untouched. */
+html:active-view-transition-type(tab-forward, tab-back) .app-main { view-transition-name: page; }
+html:active-view-transition-type(tab-forward, tab-back) .bottom-nav__item[aria-current="page"] .bottom-nav__icon-wrap { view-transition-name: nav-pill; }
+
+html:active-view-transition-type(tab-forward, tab-back)::view-transition-old(root),
+html:active-view-transition-type(tab-forward, tab-back)::view-transition-new(root) { animation: none; }
+html:active-view-transition-type(tab-forward, tab-back)::view-transition-group(*) {
+  animation-duration: 0.34s;
+  animation-timing-function: var(--ease-emphasized);
+}
+html:active-view-transition-type(tab-forward, tab-back)::view-transition-group(page) { overflow: clip; }
+html:active-view-transition-type(tab-forward)::view-transition-old(page) { animation: bq-tab-out-start 0.2s var(--ease-emphasized) both; }
+html:active-view-transition-type(tab-forward)::view-transition-new(page) { animation: bq-tab-in-end 0.34s var(--ease-emphasized) 0.05s both; }
+html:active-view-transition-type(tab-back)::view-transition-old(page)    { animation: bq-tab-out-end 0.2s var(--ease-emphasized) both; }
+html:active-view-transition-type(tab-back)::view-transition-new(page)    { animation: bq-tab-in-start 0.34s var(--ease-emphasized) 0.05s both; }
+@keyframes bq-tab-out-start { to   { opacity: 0; transform: translateX(-36px); } }
+@keyframes bq-tab-out-end   { to   { opacity: 0; transform: translateX(36px); } }
+@keyframes bq-tab-in-end    { from { opacity: 0; transform: translateX(36px); } }
+@keyframes bq-tab-in-start  { from { opacity: 0; transform: translateX(-36px); } }
+@media (prefers-reduced-motion: reduce) {
+  html:active-view-transition-type(tab-forward, tab-back)::view-transition-group(*),
+  html:active-view-transition-type(tab-forward, tab-back)::view-transition-old(*),
+  html:active-view-transition-type(tab-forward, tab-back)::view-transition-new(*) { animation: none !important; }
+}
+
 /* ── Top app bar (M3 small) ────────────────────────────────────────── */
 .top-bar {
   position: sticky;
@@ -82,6 +116,9 @@
 /* The bar is 56px; a 48dp icon button fits with 4px either side. */
 .top-bar .icon-btn { width: 44px; height: 44px; }
 .top-bar .icon-btn::before { width: 40px; height: 40px; }
+/* Tools has no settings button; this empty slot holds its place so the
+   unified bar's buttons sit in exactly the same spot on every tab. */
+.top-bar__slot { visibility: hidden; pointer-events: none; }
 
 /* ── Ripple ────────────────────────────────────────────────────────────
    Material's touch feedback. The state layers in ui.css cover hover,
