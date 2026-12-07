@@ -391,6 +391,24 @@ window.BQChrome = (function () {
 
 
 
+  /* ── Player-width strips ───────────────────────────────────────────
+     The Player screens size their 16:9 video from the space left over
+     (ui.css), so its width changes with the window's height — something
+     CSS can't hand to a sibling. This measures the video and publishes it
+     as --player-w on the view, so the info strip under it (Now playing on
+     Media, Now / Next on Live) is exactly as wide as the picture. Hidden
+     players (Live's radio mode) report 0 and leave the strip alone. ── */
+  function matchPlayerWidth(view) {
+    if (!view || !("ResizeObserver" in window)) return;
+    const ro = new ResizeObserver(() => {
+      const wrap = view.querySelector(".player-stage > .player-wrap");
+      const w = wrap ? wrap.getBoundingClientRect().width : 0;
+      if (w > 0) view.style.setProperty("--player-w", w + "px");
+      else view.style.removeProperty("--player-w");
+    });
+    view.querySelectorAll(".player-stage, .player-stage > .player-wrap").forEach((el) => ro.observe(el));
+  }
+
   /* ═══════════════ Error text ═══════════════
      Several tools show an error message that came from somewhere else —
      SauceNAO, Cloudflare's edge, Adobe Fonts, a torrent indexer. Those
@@ -499,7 +517,7 @@ window.BQChrome = (function () {
 
   return {
     initRipple, initTheme, syncThemeColorMeta,
-    dialog, confirm: confirmDialog, snackbar, dismissSnackbar, initTabs,
+    dialog, confirm: confirmDialog, snackbar, dismissSnackbar, initTabs, matchPlayerWidth,
     cleanMessage, errorText, escapeHtml, safeUrl
   };
 })();

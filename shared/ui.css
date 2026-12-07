@@ -1613,6 +1613,15 @@ a.btn[href] {
   #viewPlayer .player-heading .view-title { font: var(--type-title-large); letter-spacing: var(--track-title-large); }
   #viewPlayer .player-stage { margin-top: 0; }
 }
+/* Whatever sits under the video lines up with it, edge to edge
+   (--player-w comes from BQChrome.matchPlayerWidth). */
+#viewPlayer .player-stage ~ .now-playing-card,
+#viewPlayer .player-stage ~ .epg-info {
+  align-self: center;
+  width: var(--player-w, 100%);
+  max-width: 100%;
+  box-sizing: border-box;
+}
 #viewPlayer .player-stage > .player-wrap {
   flex: none;
   width: min(100cqw, 100cqh * 16 / 9);

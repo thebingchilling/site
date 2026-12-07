@@ -223,7 +223,6 @@
       color: var(--md-primary);
     }
     .epg-title { font: var(--type-title-small); letter-spacing: var(--track-title-small); color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .epg-sub { font: var(--type-body-small); letter-spacing: var(--track-body-small); color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .epg-time { font: var(--type-body-small); letter-spacing: var(--track-body-small); color: var(--text-faint); }
     .epg-desc {
       display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
@@ -246,13 +245,12 @@
       /* One slim strip under the video: Now (with its picture) takes the
          room, Next and Full guide sit beside it. */
       .epg-info { flex-direction: row; align-items: stretch; }
-      .epg-row--now { flex: 2 1 0; }
+      .epg-row--now, .epg-row--next { flex: 1 1 0; }
       .epg-row--next { flex: 1 1 0; border-left: 1px solid var(--border); border-radius: 0 var(--shape-s) var(--shape-s) 0; }
       .epg-row__art { width: 144px; }
-      .epg-desc { -webkit-line-clamp: 1; }
       .epg-info > .epg-guide-btn { align-self: center; margin: 0 0.5rem; flex-shrink: 0; }
     }
-    @media (max-height: 640px) { .epg-desc { display: none; } }
+    @media (max-height: 640px) { .epg-desc { -webkit-line-clamp: 1; } }
 
     /* ── Programme details dialog ── */
     .prog-dialog { max-width: 560px; }
@@ -352,7 +350,10 @@
     .guide-row__main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0.1rem; }
     .guide-row__title { font: var(--type-body-medium); letter-spacing: var(--track-body-medium); color: var(--text); }
     .guide-row--live .guide-row__title { color: var(--md-on-primary-container); font-weight: 600; }
-    .guide-row__sub { font: var(--type-body-small); letter-spacing: var(--track-body-small); color: var(--text-muted); }
+    .guide-row__sub {
+      display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
+      font: var(--type-body-small); letter-spacing: var(--track-body-small); line-height: 1.4; color: var(--text-muted);
+    }
     .guide-row--live .guide-row__sub { color: var(--md-on-primary-container); opacity: 0.85; }
     .guide-row__chevron { flex-shrink: 0; align-self: center; font-size: 20px; color: var(--text-faint); }
     .guide-live-tag {
@@ -681,6 +682,11 @@
     .epg-result:focus-visible { outline: 2px solid var(--md-primary); outline-offset: 2px; }
     .epg-result__body { flex: 1; min-width: 0; }
     .epg-result__title { font: var(--type-body-medium); letter-spacing: var(--track-body-medium); color: var(--text); }
+    .epg-result__desc {
+      margin-top: 0.1rem;
+      display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
+      font: var(--type-body-small); letter-spacing: var(--track-body-small); line-height: 1.4; color: var(--text-muted);
+    }
     .epg-result__meta { margin-top: 0.15rem; font: var(--type-label-small); letter-spacing: var(--track-label-small); color: var(--text-faint); }
     .epg-result__when { flex-shrink: 0; font: var(--type-label-small); letter-spacing: var(--track-label-small); color: var(--md-primary); font-weight: 600; }
     .epg-result--live .epg-result__when { color: var(--md-error); }
@@ -779,17 +785,18 @@
           <span class="epg-row__body">
             <span class="epg-row__top"><span class="epg-label">Now</span><span id="epgNowTime" class="epg-time"></span></span>
             <span id="epgNowTitle" class="epg-title"></span>
-            <span id="epgNowSub" class="epg-sub"></span>
             <span id="epgNowChips" class="epg-chips"></span>
             <span id="epgNowDesc" class="epg-desc"></span>
             <span class="epg-progress"><span id="epgProgressFill" class="epg-progress-fill" style="width:0%"></span></span>
           </span>
         </button>
         <button id="epgNextRow" class="epg-row epg-row--next hidden" type="button">
+          <span class="epg-row__art"><img id="epgNextImg" alt="" class="hidden" /></span>
           <span class="epg-row__body">
             <span class="epg-row__top"><span class="epg-label">Next</span><span id="epgNextTime" class="epg-time"></span></span>
             <span id="epgNextTitle" class="epg-title"></span>
-            <span id="epgNextSub" class="epg-sub"></span>
+            <span id="epgNextChips" class="epg-chips"></span>
+            <span id="epgNextDesc" class="epg-desc"></span>
           </span>
         </button>
         <button id="viewGuideBtn" class="epg-guide-btn" type="button">
@@ -1004,6 +1011,7 @@ const safeUrl = BQChrome.safeUrl;
    See index.html for the full rationale — same mechanism, kept in sync.
 ═══════════════════════════════════════════════════════ */
 BQChrome.initRipple(".icon-btn, .btn, .media-card, .player-back, .bottom-nav__item, .mini-player, .mini-player__btn, .segmented__item, .epg-guide-btn, .epg-row, .guide-row");
+BQChrome.matchPlayerWidth(document.getElementById("viewPlayer"));
 
 /* ── Swipe-back — see index.html for the full rationale. Same mechanism,
    kept in sync; the invocation is wired up at the bottom of this script. ── */
@@ -1386,6 +1394,9 @@ function programmeEpisode(p) {
   if (P && P.of > 1) bits.push(`Part ${P.n} of ${P.of}`);
   return bits.join(" ");
 }
+// What a listing shows under its title: the programme's own brief
+// description, or — when the feed has none — the episode line.
+function programmeBlurb(p) { return p.desc || programmeSubline(p); }
 function programmeSubline(p) {
   return [programmeEpisode(p), p.subTitle].filter(Boolean).join(" · ");
 }
@@ -2105,37 +2116,30 @@ function updateEpgPanel() {
 
   const nn = nowNextFor(currentPlayerChannel.id);
   epgPanelProgs = { now: nn && nn.current, next: nn && nn.next };
+  // Now and Next are the same listing — picture, title, tags, a sentence
+  // or two — and Now adds its progress bar.
+  fillEpgRow("Now", nowRow, nn && nn.current);
+  fillEpgRow("Next", nextRow, nn && nn.next);
   if (nn && nn.current) {
     const c = nn.current;
-    nowRow.classList.remove("hidden");
-    $("epgNowTitle").textContent = c.title;
-    setText($("epgNowSub"), programmeSubline(c));
-    const chips = $("epgNowChips");
-    chips.innerHTML = programmeChips(c).map(t => `<span class="epg-chip">${escapeHtml(t)}</span>`).join("");
-    chips.classList.toggle("hidden", !chips.children.length);
-    setText($("epgNowDesc"), c.desc);
-    const img = $("epgNowImg"), src = programmeImage(c, "still");
-    if (src) { if (img.getAttribute("src") !== src) img.src = src; img.classList.remove("hidden"); }
-    else { img.removeAttribute("src"); img.classList.add("hidden"); }
-    nowRow.classList.toggle("epg-row--no-art", !src);
     const pct = Math.min(100, Math.max(0, ((Date.now() - c.start) / (c.stop - c.start)) * 100));
     $("epgProgressFill").style.width = pct.toFixed(1) + "%";
-    $("epgNowTime").textContent = `${fmtTime(c.start)} – ${fmtTime(c.stop)}`;
-    nowRow.setAttribute("aria-label", `On now: ${c.title}${c.subTitle ? ", " + c.subTitle : ""}, ${fmtTime(c.start)} to ${fmtTime(c.stop)}. Show details`);
-  } else {
-    nowRow.classList.add("hidden");
   }
-
-  if (nn && nn.next) {
-    const n = nn.next;
-    nextRow.classList.remove("hidden");
-    $("epgNextTitle").textContent = n.title;
-    setText($("epgNextSub"), programmeSubline(n));
-    $("epgNextTime").textContent = `${fmtTime(n.start)} – ${fmtTime(n.stop)}`;
-    nextRow.setAttribute("aria-label", `Next: ${n.title}${n.subTitle ? ", " + n.subTitle : ""}, ${fmtTime(n.start)}. Show details`);
-  } else {
-    nextRow.classList.add("hidden");
-  }
+}
+function fillEpgRow(which, row, p) {
+  if (!p) { row.classList.add("hidden"); return; }
+  row.classList.remove("hidden");
+  $(`epg${which}Title`).textContent = p.title;
+  $(`epg${which}Time`).textContent = `${fmtTime(p.start)} – ${fmtTime(p.stop)}`;
+  const chips = $(`epg${which}Chips`);
+  chips.innerHTML = programmeChips(p).map(t => `<span class="epg-chip">${escapeHtml(t)}</span>`).join("");
+  chips.classList.toggle("hidden", !chips.children.length);
+  setText($(`epg${which}Desc`), programmeBlurb(p));
+  const img = $(`epg${which}Img`), src = programmeImage(p, "still");
+  if (src) { if (img.getAttribute("src") !== src) img.src = src; img.classList.remove("hidden"); }
+  else { img.removeAttribute("src"); img.classList.add("hidden"); }
+  row.classList.toggle("epg-row--no-art", !src);
+  row.setAttribute("aria-label", `${which === "Now" ? "On now" : "Next"}: ${p.title}, ${fmtTime(p.start)} to ${fmtTime(p.stop)}. Show details`);
 }
 let epgPanelProgs = { now: null, next: null };
 function setText(el, text) { el.textContent = text || ""; el.classList.toggle("hidden", !text); }
@@ -2217,7 +2221,7 @@ function openGuideModal(channel) {
         <div class="guide-list">
           ${progs.map(p => {
             const isLive = p.start <= now && now < p.stop;
-            const sub = programmeSubline(p);
+            const sub = programmeBlurb(p);
             return `<button type="button" class="guide-row ${isLive ? "guide-row--live" : ""}" data-idx="${list.indexOf(p)}">
               <span class="guide-row__time">${fmtTime(p.start)}</span>
               <span class="guide-row__main">
@@ -2295,9 +2299,11 @@ function renderEpgSearch(hits, query) {
     row.className = "epg-result" + (live ? " epg-result--live" : "");
     const body = document.createElement("div"); body.className = "epg-result__body";
     const t = document.createElement("div"); t.className = "epg-result__title"; t.textContent = programme.title;
+    const blurb = programmeBlurb(programme);
+    const d = document.createElement("div"); d.className = "epg-result__desc"; d.textContent = blurb;
     const m = document.createElement("div"); m.className = "epg-result__meta";
-    m.textContent = [programmeSubline(programme), channel.name, fmtTime(programme.start) + "–" + fmtTime(programme.stop)].filter(Boolean).join(" · ");
-    body.appendChild(t); body.appendChild(m);
+    m.textContent = channel.name + " · " + fmtTime(programme.start) + "–" + fmtTime(programme.stop);
+    body.appendChild(t); if (blurb) body.appendChild(d); body.appendChild(m);
     const when = document.createElement("span"); when.className = "epg-result__when";
     when.textContent = live ? "NOW" : whenLabel(programme.start);
     row.appendChild(body); row.appendChild(when);
