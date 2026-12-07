@@ -1267,11 +1267,42 @@ function parseChannelsAuto(text, kind) {
   }
 }
 
-async function loadChannels(url, kind) {
-  const res = await fetch(url, { cache: "no-store" });
+/* ═══════════ Playlist cache ═══════════
+   Every playlist's text is kept in Cache Storage, so a visit draws the
+   lists straight from the last copy instead of a skeleton and a refetch.
+   The network is still asked each load, in the background, and the lists
+   are only redrawn when what comes back differs from what was cached. */
+const LIST_CACHE = "bq-live-lists-v1";
+const listCacheOk = typeof caches !== "undefined";
+
+async function readCachedList(url) {
+  if (!listCacheOk) return null;
+  try {
+    const hit = await (await caches.open(LIST_CACHE)).match(url);
+    return hit ? await hit.text() : null;
+  } catch (e) { return null; }
+}
+async function writeCachedList(url, text) {
+  if (!listCacheOk) return;
+  try { await (await caches.open(LIST_CACHE)).put(url, new Response(text, { headers: { "content-type": "text/plain" } })); }
+  catch (e) { /* quota or private mode: just no cache */ }
+}
+// Drops cached copies of playlists that are no longer configured.
+async function pruneCachedLists(keep) {
+  if (!listCacheOk) return;
+  try {
+    const cache = await caches.open(LIST_CACHE);
+    const wanted = new Set(keep.map(u => new URL(u, location.href).href));
+    for (const req of await cache.keys()) if (!wanted.has(req.url)) await cache.delete(req);
+  } catch (e) {}
+}
+
+async function fetchListText(url) {
+  // no-cache: revalidate with the server (ETag / Last-Modified), so an
+  // unchanged list costs a 304 rather than the whole file.
+  const res = await fetch(url, { cache: "no-cache" });
   if (!res.ok) throw new Error("HTTP " + res.status + " for " + url);
-  const text = await res.text();
-  return parseChannelsAuto(text, kind);
+  return res.text();
 }
 
 /* ═══════════ EPG (TV guide) ═══════════
@@ -1535,9 +1566,15 @@ function saveStoredConfig(cfg) { return PinStore.set(CONFIG_KEY, JSON.stringify(
 // results into a single sorted, de-duplicated list. A broken URL among
 // several doesn't take down the ones that did load — its error is
 // collected and surfaced separately instead.
-async function loadChannelsMerged(urls, kind) {
+// `texts` maps url -> playlist text (or an Error for one that failed).
+function mergeChannelLists(urls, texts, kind) {
   if (!urls.length) return { channels: [], tvgUrl: "", errors: [] };
-  const results = await Promise.allSettled(urls.map(u => loadChannels(u, kind)));
+  const results = urls.map(u => {
+    const t = texts.get(u);
+    if (t instanceof Error) return { status: "rejected", reason: t };
+    try { return { status: "fulfilled", value: parseChannelsAuto(t, kind) }; }
+    catch (e) { return { status: "rejected", reason: e }; }
+  });
   const channels = [], seen = new Set(), errors = [];
   let tvgUrl = "";
   for (const r of results) {
@@ -1553,45 +1590,101 @@ async function loadChannelsMerged(urls, kind) {
   return { channels, tvgUrl, errors };
 }
 
-// `managedData` skips the refresh when the caller already has fresh
-// managed data; null means "not managed".
-async function init(managedData) {
-  state.loading = true; state.error = null;
+// Draws the merged lists from `texts` (url -> text or Error).
+function applyListTexts(texts) {
+  const tv = mergeChannelLists(config.tv, texts, "tv");
+  const radio = mergeChannelLists(config.radio, texts, "radio");
+  state.tv = tv.channels; state.radio = radio.channels;
+  const errors = [...tv.errors, ...radio.errors];
+  state.error = errors.length ? (errors.length === 1 ? errors[0] : `${errors.length} playlists failed to load.`) : null;
+  state.loading = false;
+  $("countRadio").textContent = state.radio.length ? `(${state.radio.length})` : "";
+  $("countTv").textContent = state.tv.length ? `(${state.tv.length})` : "";
   renderStatus(); renderGrid();
+  return tv.tvgUrl;
+}
 
-  if (managedData === undefined) managedData = BQFeed.active() ? await BQFeed.refresh() : null;
+let initRun = 0;
+let epgStarted = false;
+/* init(managedData, opts)
+   - managedData: undefined = use the cached managed feed now and refresh
+     it in the background; an object = already-fresh managed data; null =
+     not managed.
+   - opts.fresh: skip the cached lists and wait for the network (used
+     after the playlists change, so the caller can report the result). */
+async function init(managedData, opts) {
+  const fresh = !!(opts && opts.fresh);
+  const run = ++initRun;
+  const background = managedData === undefined;
+  if (background) managedData = BQFeed.active() ? BQFeed.cached() : null;
   managed = !!managedData;
   config = managed ? managedData.live : await loadStoredConfig();
   state.configured = !!(config.tv.length || config.radio.length);
+  if (background && BQFeed.active()) refreshFeedInBackground(run);
 
   if (!state.configured) {
-    state.tv = []; state.radio = []; state.loading = false;
+    state.tv = []; state.radio = []; state.loading = false; state.error = null;
     $("countRadio").textContent = ""; $("countTv").textContent = "";
     renderStatus(); renderGrid();
     return;
   }
 
-  let tvTvgUrl = "";
-  const loadErrors = [];
-  try {
-    const jobs = [
-      loadPinned(),
-      loadChannelsMerged(config.tv, "tv").then(r => { state.tv = r.channels; tvTvgUrl = r.tvgUrl; loadErrors.push(...r.errors); }),
-      loadChannelsMerged(config.radio, "radio").then(r => { state.radio = r.channels; loadErrors.push(...r.errors); }),
-    ];
-    await Promise.all(jobs);
-    state.loading = false;
-    if (loadErrors.length) state.error = loadErrors.length === 1 ? loadErrors[0] : `${loadErrors.length} playlists failed to load.`;
-  } catch (err) {
-    state.loading = false;
-    state.error = BQChrome.errorText(err, "Failed to load channel lists.");
+  const urls = [...new Set([...config.tv, ...config.radio])];
+  pruneCachedLists(urls);
+  const pinsReady = loadPinned();
+
+  // Cached first: when every playlist has a cached copy, show it at once.
+  const cached = new Map();
+  if (!fresh) {
+    const got = await Promise.all(urls.map(readCachedList));
+    urls.forEach((u, k) => { if (got[k] != null) cached.set(u, got[k]); });
   }
-  $("countRadio").textContent = state.radio.length ? `(${state.radio.length})` : "";
-  $("countTv").textContent = state.tv.length ? `(${state.tv.length})` : "";
-  renderStatus(); renderGrid();
+  const fromCache = cached.size === urls.length;
+  if (fromCache) {
+    await pinsReady;
+    if (run !== initRun) return;
+    const tvgUrl = applyListTexts(cached);
+    startEpg(tvgUrl);
+  } else {
+    state.loading = true; state.error = null;
+    renderStatus(); renderGrid();
+  }
+
+  // Then the network. Unchanged lists cause no redraw at all.
+  const live = new Map();
+  const settled = await Promise.allSettled(urls.map(fetchListText));
+  urls.forEach((u, k) => {
+    const r = settled[k];
+    if (r.status === "fulfilled") { live.set(u, r.value); if (r.value !== cached.get(u)) writeCachedList(u, r.value); }
+    // A failed refresh keeps the cached copy rather than an error.
+    else live.set(u, cached.has(u) ? cached.get(u) : r.reason);
+  });
+  await pinsReady;
+  if (run !== initRun) return;
+  const changed = !fromCache || urls.some(u => live.get(u) !== cached.get(u));
+  if (!changed) return;
+  const tvgUrl = applyListTexts(live);
+  startEpg(tvgUrl, !fromCache);
+}
+
+// The guide loads once per page; a playlist change reloads it.
+function startEpg(tvgUrl, force) {
+  if (epgStarted && !force) return;
+  epgStarted = true;
   // A playlist that failed says nothing about whether the guide feed is
   // reachable, and the channels that did load still deserve their EPG.
-  fetchEpgInBackground(tvTvgUrl);
+  fetchEpgInBackground(tvgUrl);
+}
+
+// Re-runs init only if the managed feed's playlists actually changed.
+async function refreshFeedInBackground(run) {
+  const before = JSON.stringify(config);
+  const data = await BQFeed.refresh().catch(() => undefined);
+  if (data === undefined || run !== initRun) return;
+  const after = data ? JSON.stringify(data.live) : null;
+  if (after === before) return;
+  epgStarted = false;
+  init(data);
 }
 
 /* ═══════════ Rendering ═══════════ */
@@ -1631,7 +1724,7 @@ function renderStatus() {
     ));
     const retry = document.createElement("button");
     retry.className = "retry-link"; retry.type = "button"; retry.textContent = "Retry";
-    retry.addEventListener("click", init);
+    retry.addEventListener("click", () => { epgStarted = false; init(BQFeed.active() ? BQFeed.cached() : null, { fresh: true }); });
     statusEl.append(retry);
     return;
   }
@@ -1899,7 +1992,8 @@ function renderPlaylistList() {
 async function applyOwnConfig(next) {
   await saveStoredConfig(next);
   setPlaylistFeedback("Loading…", null);
-  await init(null);
+  epgStarted = false;
+  await init(null, { fresh: true });
   renderPlaylistList();
   if (state.error) {
     setPlaylistFeedback(state.error, false);
@@ -1929,7 +2023,8 @@ playlistUrl.addEventListener("keydown", e => { if (e.key === "Enter") { e.preven
 async function onSourcesClaimed() {
   closePlaylistForm();
   setPlaylistFeedback("", null);
-  await init(BQFeed.cached());
+  epgStarted = false;
+  await init(BQFeed.cached(), { fresh: true });
   renderPlaylistList();
   BQChrome.snackbar("Sources updated.");
 }
@@ -1968,7 +2063,8 @@ resetPlaylistsBtn.addEventListener("click", async () => {
   if (!ok) return;
   BQFeed.clear();
   setPlaylistFeedback("", null);
-  await init(null);
+  epgStarted = false;
+  await init(null, { fresh: true });
   renderPlaylistList();
   addPlaylistBtn.focus();
 });

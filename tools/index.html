@@ -62,7 +62,6 @@
       .tool-card { padding: 1.25rem 1.25rem 1.35rem; }
       .tool-card__icon { width: 48px; height: 48px; }
       .tool-card__title { font-size: 1rem; }
-      .tool-card__desc { font-size: 0.85rem; }
       .tool-section-heading { margin-top: 2.25rem; }
     }
 
@@ -71,7 +70,7 @@
       overflow: hidden;
       isolation: isolate;
       display: flex;
-      align-items: flex-start;
+      align-items: center;
       gap: 0.85rem;
       padding: 1.1rem;
       border-radius: var(--shape-l);
@@ -112,24 +111,13 @@
       justify-content: center;
     }
     .tool-card__body { min-width: 0; }
-    /* Both are <span>s (the only thing valid inside the <a>), so they need
-       an explicit block display — without it the description runs on
-       inline after the title instead of sitting on its own line. */
     .tool-card__title {
       display: block;
-      margin: 0 0 0.2rem;
+      margin: 0;
       font: var(--type-title-small);
       font-size: 0.95rem;
       font-weight: 600;
       color: var(--text);
-    }
-    .tool-card__desc {
-      display: block;
-      margin: 0;
-      font: var(--type-body-small);
-      font-size: 0.8rem;
-      line-height: 1.45;
-      color: var(--text-muted);
     }
     .tool-card__chevron { margin-left: auto; align-self: center; flex-shrink: 0; color: var(--text-faint); }
 
@@ -160,25 +148,18 @@
       <button id="themeToggleBtn" class="icon-btn" type="button" aria-label="Theme: System (tap to change)" title="Theme">
         <span class="material-icons" aria-hidden="true" id="themeToggleIcon">brightness_auto</span>
       </button>
-      <!-- Tools has no settings; this keeps the slot so the bar's buttons
-           sit exactly where they do on Media and Live. -->
-      <span class="icon-btn top-bar__slot" aria-hidden="true"></span>
+      <button id="settingsBtn" class="icon-btn" type="button" aria-label="Settings" title="Settings">
+        <span class="material-icons" aria-hidden="true">settings</span>
+      </button>
     </div>
   </header>
 
   <main class="app-main">
-    <div class="hero">
-      <div class="hero__icon"><span class="material-icons" aria-hidden="true">construction</span></div>
-      <h1 class="hero__title">Tools</h1>
-      <p class="hero__sub">Small, self-contained utilities that run entirely on your device.</p>
-    </div>
-
     <div class="tool-grid">
       <a class="tool-card" href="/tools/authenticator/">
         <span class="tool-card__icon"><span class="material-icons" aria-hidden="true">verified_user</span></span>
         <span class="tool-card__body">
           <span class="tool-card__title">Authenticator</span>
-          <span class="tool-card__desc">Generate two-factor TOTP codes.</span>
         </span>
         <span class="material-icons tool-card__chevron" aria-hidden="true">chevron_right</span>
       </a>
@@ -186,7 +167,6 @@
         <span class="tool-card__icon"><span class="material-icons" aria-hidden="true">lock_open</span></span>
         <span class="tool-card__body">
           <span class="tool-card__title">PDF unlocker</span>
-          <span class="tool-card__desc">Remove owner-password restrictions, a digital certification signature, or both from a PDF.</span>
         </span>
         <span class="material-icons tool-card__chevron" aria-hidden="true">chevron_right</span>
       </a>
@@ -198,7 +178,6 @@
         <span class="tool-card__icon"><span class="material-icons" aria-hidden="true">image_search</span></span>
         <span class="tool-card__body">
           <span class="tool-card__title">Reverse image search</span>
-          <span class="tool-card__desc">Find the source of an image with SauceNAO — paste one, give a URL, or pick from a Reddit post's images.</span>
         </span>
         <span class="material-icons tool-card__chevron" aria-hidden="true">chevron_right</span>
       </a>
@@ -206,7 +185,6 @@
         <span class="tool-card__icon"><span class="material-icons" aria-hidden="true">travel_explore</span></span>
         <span class="tool-card__body">
           <span class="tool-card__title">Torrent search</span>
-          <span class="tool-card__desc">Search public torrent indexers and grab a magnet or .torrent link.</span>
         </span>
         <span class="material-icons tool-card__chevron" aria-hidden="true">chevron_right</span>
       </a>
@@ -218,7 +196,6 @@
         <span class="tool-card__icon"><span class="material-icons" aria-hidden="true">font_download</span></span>
         <span class="tool-card__body">
           <span class="tool-card__title">Font ripper</span>
-          <span class="tool-card__desc">Download every style from an Adobe Fonts family or collection page.</span>
         </span>
         <span class="material-icons tool-card__chevron" aria-hidden="true">chevron_right</span>
       </a>
@@ -226,7 +203,6 @@
         <span class="tool-card__icon"><span class="material-icons" aria-hidden="true">vpn_key</span></span>
         <span class="tool-card__body">
           <span class="tool-card__title">WARP config generator</span>
-          <span class="tool-card__desc">Generate a free WireGuard or AmneziaWG configuration for Cloudflare WARP.</span>
         </span>
         <span class="material-icons tool-card__chevron" aria-hidden="true">chevron_right</span>
       </a>
@@ -256,11 +232,12 @@
 </div>
 
 <script src="/shared/chrome.js"></script>
+<script src="/shared/tools-settings.js"></script>
 <script>
 (function () {
   "use strict";
   BQChrome.initRipple(".icon-btn, .tool-card, .bottom-nav__item");
-  BQChrome.initTheme();
+  BQToolsSettings.init();
 
 })();
 </script>

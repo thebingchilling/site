@@ -128,15 +128,13 @@
       <button id="themeToggleBtn" class="icon-btn" type="button" aria-label="Theme: System (tap to change)" title="Theme">
         <span class="material-icons" aria-hidden="true" id="themeToggleIcon">brightness_auto</span>
       </button>
+      <button id="settingsBtn" class="icon-btn" type="button" aria-label="Settings" title="Settings">
+        <span class="material-icons" aria-hidden="true">settings</span>
+      </button>
     </div>
   </header>
 
   <main class="app-main tool-layout--search">
-    <div class="hero">
-      <div class="hero__icon"><span class="material-icons" aria-hidden="true">travel_explore</span></div>
-      <h1 class="hero__title">Torrent search</h1>
-      <p class="hero__sub">Search torrent sources for a magnet or .torrent link.</p>
-    </div>
 
     <div class="search-card">
       <div class="search-row">
@@ -145,7 +143,6 @@
           <input type="text" id="queryInput" placeholder="Search…" autocomplete="off" aria-label="Search query" />
         </div>
       </div>
-      <div class="search-scope" id="searchScope"></div>
       <div class="sort-row">
         <label for="sortSelect">Sort by</label>
         <select id="sortSelect">
@@ -158,12 +155,6 @@
 
     <div id="resultsArea"></div>
 
-    <div class="card note-card">
-      <span class="material-icons" aria-hidden="true">shield</span>
-      <div>
-        <p>Searches Internet Archive directly, and The Pirate Bay's apibay.org through a proxy — apibay doesn't allow direct browser requests. Nothing is downloaded by this page — results just give you a magnet or .torrent link to open in your own client.</p>
-      </div>
-    </div>
   </main>
 
   <div class="bottom-dock" id="bottomDock">
@@ -185,6 +176,7 @@
 </div>
 
 <script src="/shared/chrome.js"></script>
+<script src="/shared/tools-settings.js"></script>
 <script>
 (function () {
   "use strict";
@@ -415,7 +407,6 @@
   const escapeHtml = BQChrome.escapeHtml;
   const safeUrl = BQChrome.safeUrl;
   const queryInput = $("queryInput");
-  const searchScope = $("searchScope");
   const sortSelect = $("sortSelect");
   const resultsArea = $("resultsArea");
 
@@ -567,11 +558,10 @@
     if (hasSearched) renderResultsArea();
   });
 
-  searchScope.textContent = "Searching: " + SOURCES.map(s => s.name).join(", ");
   sortSelect.value = SORT_BY;
 
   BQChrome.initRipple(".icon-btn, .btn, .bottom-nav__item");
-  BQChrome.initTheme();
+  BQToolsSettings.init();
 
 })();
 </script>

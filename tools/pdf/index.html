@@ -111,21 +111,18 @@
       <button id="themeToggleBtn" class="icon-btn" type="button" aria-label="Theme: System (tap to change)" title="Theme">
         <span class="material-icons" aria-hidden="true" id="themeToggleIcon">brightness_auto</span>
       </button>
+      <button id="settingsBtn" class="icon-btn" type="button" aria-label="Settings" title="Settings">
+        <span class="material-icons" aria-hidden="true">settings</span>
+      </button>
     </div>
   </header>
 
   <main class="app-main tool-layout--split">
-    <div class="hero">
-      <div class="hero__icon"><span class="material-icons" aria-hidden="true">lock_open</span></div>
-      <h1 class="hero__title">Unlock a PDF</h1>
-      <p class="hero__sub">Remove password restrictions, a certification signature, or both from a PDF.</p>
-    </div>
 
     <div class="card">
       <label class="dropzone" id="dropzone" for="fileInput">
         <span class="material-icons" aria-hidden="true">picture_as_pdf</span>
         <span class="dropzone__title" id="dropzoneTitle">Drop a PDF here, or tap to choose</span>
-        <span class="dropzone__sub">Processed locally in your browser</span>
         <input id="fileInput" type="file" accept=".pdf,application/pdf" aria-label="Choose a PDF file" />
       </label>
 
@@ -146,7 +143,6 @@
         <span class="option-card__box"><span class="material-icons" aria-hidden="true">check</span></span>
         <span class="option-card__body">
           <span class="option-card__title">Remove restrictions</span>
-          <p>Clears the owner-password flag that blocks printing, copying, or editing.</p>
         </span>
       </label>
       <label class="option-card" for="optSignature">
@@ -154,11 +150,10 @@
         <span class="option-card__box"><span class="material-icons" aria-hidden="true">check</span></span>
         <span class="option-card__body">
           <span class="option-card__title">Remove signature</span>
-          <p>Strips a certification signature (DocMDP) that blocks edits, even without a password.</p>
         </span>
       </label>
 
-      <label class="field-label" for="passwordInput">Password (only if the file asks for one to open)</label>
+      <label class="field-label" for="passwordInput">Password</label>
       <div class="password-row">
         <input id="passwordInput" type="password" placeholder="Usually blank" autocomplete="off" />
         <button class="icon-btn" id="togglePasswordBtn" type="button" aria-label="Show password">
@@ -201,10 +196,6 @@
       </div>
     </div>
 
-    <div class="card note-card">
-      <span class="material-icons" aria-hidden="true">shield</span>
-      <p>Runs via <a href="https://qpdf.readthedocs.io/" target="_blank" rel="noopener">QPDF</a> compiled to WebAssembly, entirely in your browser. A PDF can restrict printing/copying/editing without a password (the "owner password" flag), and separately carry a certification signature (DocMDP) that blocks edits — this clears either or both, but won't open a file that actually needs a password to view.</p>
-    </div>
   </main>
 
   <!-- Bottom navigation (M3 NavigationBar) — shared destinations across
@@ -228,6 +219,7 @@
 </div>
 
 <script src="/shared/chrome.js"></script>
+<script src="/shared/tools-settings.js"></script>
 <script src="/tools/pdf/vendor/qpdf.js"></script>
 <script>
 (function () {
@@ -235,7 +227,7 @@
   const $ = (id) => document.getElementById(id);
 
   BQChrome.initRipple(".icon-btn, .btn, .dropzone, .option-card, .bottom-nav__item");
-  BQChrome.initTheme();
+  BQToolsSettings.init();
 
 
   /* ── qpdf (WebAssembly) engine ──────────────────────────────────────────

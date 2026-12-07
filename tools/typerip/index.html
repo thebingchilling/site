@@ -98,15 +98,14 @@
       <button id="themeToggleBtn" class="icon-btn" type="button" aria-label="Theme: System (tap to change)" title="Theme">
         <span class="material-icons" aria-hidden="true" id="themeToggleIcon">brightness_auto</span>
       </button>
+      <button id="settingsBtn" class="icon-btn" type="button" aria-label="Settings" title="Settings">
+        <span class="material-icons" aria-hidden="true">settings</span>
+      </button>
     </div>
   </header>
 
+  <!-- Based on https://github.com/beemilkz/typerip (originally by Jeremy Clark). -->
   <main class="app-main tool-layout--search">
-    <div class="hero">
-      <div class="hero__icon"><span class="material-icons" aria-hidden="true">font_download</span></div>
-      <h1 class="hero__title">Font ripper</h1>
-      <p class="hero__sub">Download every style from an Adobe Fonts family or collection page.</p>
-    </div>
 
     <div class="card">
       <div class="section-title"><h2><span class="material-icons" aria-hidden="true">search</span>Find a family</h2></div>
@@ -150,13 +149,6 @@
 
     <div class="font-grid" id="fontGrid"></div>
 
-    <div class="card note-card">
-      <span class="material-icons" aria-hidden="true">shield</span>
-      <div>
-        <p>Reads the family's font list through a proxy, since Adobe's site blocks direct browser requests. Downloads come from Typekit's own preview endpoint, the same one the Adobe Fonts site uses to show live previews.</p>
-        <p>Based on <a href="https://github.com/beemilkz/typerip" target="_blank" rel="noopener">beemilkz/typerip</a> (originally by Jeremy Clark).</p>
-      </div>
-    </div>
   </main>
 
   <div class="bottom-dock">
@@ -179,6 +171,7 @@
 
 <script src="/tools/typerip/vendor/jszip.min.js"></script>
 <script src="/shared/chrome.js"></script>
+<script src="/shared/tools-settings.js"></script>
 <script>
 (function () {
   "use strict";
@@ -187,7 +180,7 @@
   const escapeHtml = BQChrome.escapeHtml;
 
   BQChrome.initRipple(".icon-btn, .btn, .bottom-nav__item");
-  BQChrome.initTheme();
+  BQToolsSettings.init();
 
   function sanitizeFilename(s) {
     return String(s).replace(/[\\/:*?"<>|]+/g, "_").trim() || "font";

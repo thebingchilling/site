@@ -43,8 +43,6 @@
        /shared/ui.css. */
 
 
-    .hero { padding-bottom: 1.25rem; }
-
     /* ── Search card / inputs (shared shape across both mode panels) ── */
     .search-card {
       margin-bottom: 1rem;
@@ -202,24 +200,16 @@
       <span class="top-bar__name">🍦 Bingqilin</span>
     </div>
     <div class="top-bar__actions">
-      <div class="menu-wrap key-menu-wrap">
-        <button id="topKeyBtn" class="icon-btn" type="button" aria-label="Choose SauceNAO API key" title="API key" aria-haspopup="true" aria-expanded="false">
-          <span class="material-icons" aria-hidden="true">vpn_key</span>
-        </button>
-        <div id="keyMenu" class="menu key-menu hidden" role="menu" aria-label="SauceNAO API key"></div>
-      </div>
       <button id="themeToggleBtn" class="icon-btn" type="button" aria-label="Theme: System (tap to change)" title="Theme">
         <span class="material-icons" aria-hidden="true" id="themeToggleIcon">brightness_auto</span>
+      </button>
+      <button id="settingsBtn" class="icon-btn" type="button" aria-label="Settings" title="Settings">
+        <span class="material-icons" aria-hidden="true">settings</span>
       </button>
     </div>
   </header>
 
   <main class="app-main tool-layout--search">
-    <div class="hero">
-      <div class="hero__icon"><span class="material-icons" aria-hidden="true">image_search</span></div>
-      <h1 class="hero__title">Reverse image search</h1>
-      <p class="hero__sub">Find where an image came from using <a href="https://saucenao.com/" target="_blank" rel="noopener noreferrer" class="hero__link">SauceNAO</a>.</p>
-    </div>
 
     <div class="segmented" id="modeTabs" role="tablist" aria-label="Search by">
       <button class="segmented__item segmented__item--active" type="button" role="tab" id="tabImage" aria-selected="true" aria-controls="panelImage" data-mode="image">
@@ -235,7 +225,6 @@
         <span class="material-icons" aria-hidden="true" id="dropzoneIcon">add_photo_alternate</span>
         <img class="dropzone__thumb hidden" id="dropzoneThumb" alt="" referrerpolicy="no-referrer" />
         <span class="dropzone__title" id="dropzoneTitle">Drop an image, or tap to choose one</span>
-        <span class="dropzone__sub" id="dropzoneSub">Sent to SauceNAO to search.</span>
         <input id="fileInput" type="file" accept="image/*" aria-label="Choose an image" />
       </label>
       <form class="search-card" id="urlForm">
@@ -247,7 +236,6 @@
             </button>
           </div>
         </div>
-        <p class="search-card__hint">Paste a copied image or an image link, or tap the button to paste from your clipboard.</p>
       </form>
     </div>
 
@@ -261,7 +249,6 @@
             </button>
           </div>
         </div>
-        <p class="search-card__hint">Loads every image in the post, including galleries.</p>
         <p class="reddit-post-title hidden" id="redditPostTitle"></p>
         <div class="gallery-grid hidden" id="redditGallery"></div>
       </form>
@@ -272,12 +259,6 @@
     <div class="quota-note" id="quotaArea"></div>
     <div class="sauce-list" id="resultsArea"></div>
 
-    <div class="card note-card">
-      <span class="material-icons" aria-hidden="true">shield</span>
-      <div>
-        <p>Searches SauceNAO through a proxy, since it doesn't allow direct browser requests. Reddit lookups sign in via OAuth first, since Reddit blocks anonymous scraping. Nothing is stored by this page — searches go straight to SauceNAO or Reddit and back.</p>
-      </div>
-    </div>
   </main>
 
   <div class="bottom-dock">
@@ -299,6 +280,7 @@
 </div>
 
 <script src="/shared/chrome.js"></script>
+<script src="/shared/tools-settings.js"></script>
 <script>
 (function () {
   "use strict";
@@ -307,8 +289,8 @@
   const escapeHtml = BQChrome.escapeHtml;
   const safeUrl = BQChrome.safeUrl;
 
-  BQChrome.initRipple(".icon-btn, .btn, .segmented__item, .dropzone, .gallery-item__select, .gallery-item__download, .menu__item, .bottom-nav__item");
-  BQChrome.initTheme();
+  BQChrome.initRipple(".icon-btn, .btn, .segmented__item, .dropzone, .gallery-item__select, .gallery-item__download, .bottom-nav__item");
+  BQToolsSettings.init();
 
 
   function debounce(fn, delay) {
@@ -340,61 +322,13 @@
   ];
   const NUM_RES = 40; // max — always requests the full result set
 
-  /* Manual key preference (top-bar dropdown) — persisted per-browser, not
-     round-robined automatically. Whichever key is picked here is tried
-     first; the other is still there as an automatic fallback on a quota
-     error (see isQuotaError() below), it just moves to second in line
-     rather than being removed. Defaults to key 1 if nothing's stored yet
-     or the stored index is out of range (e.g. a key was since removed). */
-  let preferredKeyIdx = 0;
-  try {
-    const stored = Number(localStorage.getItem("bq_saucenao_key_idx"));
-    if (Number.isInteger(stored) && stored >= 0 && stored < API_KEYS.length) preferredKeyIdx = stored;
-  } catch (e) {}
-  function setPreferredKeyIdx(i) {
-    preferredKeyIdx = i;
-    try { localStorage.setItem("bq_saucenao_key_idx", String(i)); } catch (e) {}
-  }
+  /* The key picked in Settings is tried first; the other is still an
+     automatic fallback on a quota error. */
   function orderedApiKeys() {
-    return [API_KEYS[preferredKeyIdx], ...API_KEYS.filter((_, i) => i !== preferredKeyIdx)];
+    const idx = Number(BQToolsSettings.get("saucenaoKey"));
+    const first = Number.isInteger(idx) && idx >= 0 && idx < API_KEYS.length ? idx : 0;
+    return [API_KEYS[first], ...API_KEYS.filter((_, i) => i !== first)];
   }
-
-  /* ═══════════════ API key picker (top bar) ═══════════════
-     Same open/close/click-outside/Escape behavior as the main app's
-     player-source menu (index.html) — just two fixed entries instead of
-     a data-driven list. */
-  const topKeyBtn = $("topKeyBtn");
-  const keyMenu = $("keyMenu");
-  function keyLabel(i) { return i === 0 ? "Key 1 (primary)" : "Key 2 (backup)"; }
-  function renderKeyMenu() {
-    keyMenu.innerHTML = API_KEYS.map((_, i) => `
-      <button type="button" class="menu__item key-menu__item${i === preferredKeyIdx ? " menu__item--active" : ""}" role="menuitemradio" aria-checked="${i === preferredKeyIdx}" data-idx="${i}">
-        <span class="material-icons" aria-hidden="true">check</span><span>${keyLabel(i)}</span>
-      </button>`).join("");
-    keyMenu.querySelectorAll(".key-menu__item").forEach(item => {
-      item.addEventListener("click", () => {
-        setPreferredKeyIdx(Number(item.dataset.idx));
-        renderKeyMenu();
-        closeKeyMenu();
-      });
-    });
-  }
-  function openKeyMenu() {
-    renderKeyMenu();
-    keyMenu.classList.remove("hidden");
-    topKeyBtn.setAttribute("aria-expanded", "true");
-  }
-  function closeKeyMenu() {
-    keyMenu.classList.add("hidden");
-    topKeyBtn.setAttribute("aria-expanded", "false");
-  }
-  topKeyBtn.addEventListener("click", () => {
-    if (keyMenu.classList.contains("hidden")) openKeyMenu(); else closeKeyMenu();
-  });
-  document.addEventListener("click", (e) => {
-    if (!keyMenu.classList.contains("hidden") && !e.target.closest(".key-menu-wrap")) closeKeyMenu();
-  });
-  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !keyMenu.classList.contains("hidden")) closeKeyMenu(); });
 
   /* ═══════════════ Networking: proxy only ═══════════════
      SauceNAO and Reddit both omit Access-Control-Allow-Origin on these
@@ -461,11 +395,11 @@
     { re: /too large|file ?size|exceeds.*(?:mb|size)/i,
       msg: "That image is too large for SauceNAO — it takes files up to about 15 MB." },
     { re: /daily search limit/i,
-      msg: "This API key has used up its searches for the day. Try the other key from the menu in the top bar, or come back tomorrow.", nextKey: true },
+      msg: "This API key has used up its searches for the day. Switch keys in Settings, or come back tomorrow.", nextKey: true },
     { re: /search rate too high|too many searches/i,
       msg: "Searching too quickly for SauceNAO — wait about 30 seconds and try again.", nextKey: true },
     { re: /invalid api key|problem with (?:your )?api key/i,
-      msg: "SauceNAO rejected the API key. Try the other key from the menu in the top bar.", nextKey: true },
+      msg: "SauceNAO rejected the API key. Switch keys in Settings.", nextKey: true },
     { re: /banned|blocked/i,
       msg: "SauceNAO has blocked this request. Try again later.", nextKey: true }
   ];
@@ -652,25 +586,14 @@
   }
 
   /* ═══════════════ Reddit OAuth ═══════════════
-     reddit.com/*.json is scraping, and Cloudflare's bot wall in front of
-     it blocks that outright — no proxy or header spoofing gets past it
-     (confirmed: it blocks even direct, real-browser requests). Real
-     Reddit clients don't hit this wall because they authenticate, so
-     this does the same: it's Reddit's "installed_client" OAuth grant
-     (device-scoped, no login required) using the public client ID
-     Reddit's own official Android app ships with — the same technique
-     third-party tools like redlib use since Reddit locked down free API
-     access in 2023. Calls then go to oauth.reddit.com instead. */
-  const REDDIT_OAUTH_CLIENT_ID = "ohXpoqrZYub1kg";
+     Reddit only answers authenticated API calls, so this uses the
+     "installed_client" grant (device-scoped, no login) with the client ID
+     of the person's own installed app, set in Settings. Calls then go to
+     oauth.reddit.com. */
   const REDDIT_TOKEN_ENDPOINT = "https://www.reddit.com/api/v1/access_token";
-  let redditToken = null; // { value, expiresAt }
+  let redditToken = null; // { clientId, value, expiresAt }
 
-  /* A real installed_client device sends a stable-but-unique per-install
-     ID. Every visitor sharing one hardcoded device_id string looks like
-     the same "device" hammering the token endpoint from thousands of
-     different IPs at once — an easy pattern for Reddit to bulk-block.
-     Generate one at random and keep it in localStorage instead, falling
-     back to an in-memory value when storage isn't available. */
+  // A stable per-install device id, as the grant expects.
   function getDeviceId() {
     let stored = null;
     try { stored = localStorage.getItem("bq_reddit_device_id"); } catch (e) {}
@@ -682,22 +605,35 @@
     return getDeviceId._mem;
   }
 
+  function redditSetupError(msg) {
+    const err = new Error(msg);
+    err.needsSettings = true;
+    return err;
+  }
+
   async function getRedditToken() {
-    if (redditToken && redditToken.expiresAt > Date.now() + 30000) return redditToken.value;
+    const clientId = BQToolsSettings.get("redditClientId").trim();
+    if (!clientId) throw redditSetupError("Add your Reddit client ID in Settings.");
+    if (redditToken && redditToken.clientId === clientId && redditToken.expiresAt > Date.now() + 30000) return redditToken.value;
     const body = new URLSearchParams();
     body.set("grant_type", "https://oauth.reddit.com/grants/installed_client");
     body.set("device_id", getDeviceId());
-    const res = await fetchDirectOrProxied(REDDIT_TOKEN_ENDPOINT, {
-      method: "POST",
-      headers: {
-        "Authorization": "Basic " + btoa(REDDIT_OAUTH_CLIENT_ID + ":"),
-        "Content-Type": "application/x-www-form-urlencoded"
-      },
-      body: body.toString()
-    });
-    const json = await res.json();
-    if (!json.access_token) throw new Error("Couldn't get a Reddit access token.");
-    redditToken = { value: json.access_token, expiresAt: Date.now() + (json.expires_in || 3600) * 1000 };
+    let res;
+    try {
+      res = await fetchDirectOrProxied(REDDIT_TOKEN_ENDPOINT, {
+        method: "POST",
+        headers: {
+          "Authorization": "Basic " + btoa(clientId + ":"),
+          "Content-Type": "application/x-www-form-urlencoded"
+        },
+        body: body.toString()
+      });
+    } catch (e) {
+      throw redditSetupError("Reddit refused that client ID. Check it in Settings (it must be an installed app).");
+    }
+    const json = await res.json().catch(() => ({}));
+    if (!json.access_token) throw redditSetupError("Reddit refused that client ID. Check it in Settings (it must be an installed app).");
+    redditToken = { clientId, value: json.access_token, expiresAt: Date.now() + (json.expires_in || 3600) * 1000 };
     return redditToken.value;
   }
 
@@ -853,13 +789,12 @@
      itself (just a thumbnail, no filename/URL text), instead of a
      separate large preview image above the results. */
   function setDropzoneSelection(thumbSrc) {
-    const thumb = $("dropzoneThumb"), icon = $("dropzoneIcon"), title = $("dropzoneTitle"), sub = $("dropzoneSub"), dz = $("dropzone");
+    const thumb = $("dropzoneThumb"), icon = $("dropzoneIcon"), title = $("dropzoneTitle"), dz = $("dropzone");
     if (!thumbSrc) {
       thumb.classList.add("hidden"); thumb.removeAttribute("src");
       icon.classList.remove("hidden");
       title.classList.remove("hidden");
       title.textContent = "Drop an image, or tap to choose one";
-      sub.textContent = "Sent to SauceNAO to search.";
       dz.classList.remove("dropzone--filled");
       return;
     }
@@ -867,7 +802,6 @@
     thumb.classList.remove("hidden");
     icon.classList.add("hidden");
     title.classList.add("hidden");
-    sub.textContent = "Tap to search a different image.";
     dz.classList.add("dropzone--filled");
   }
 
@@ -1234,12 +1168,10 @@
       setBusy(false);
       if (title) { $("redditPostTitle").textContent = title; $("redditPostTitle").classList.remove("hidden"); }
       renderGallery(images);
-      if (images.length > 1) {
-        $("statusArea").innerHTML = `<div class="state-panel"><p>${images.length} images found — tap one to search it.</p></div>`;
-      }
     } catch (err) {
       setBusy(false);
       showError(BQChrome.errorText(err, "Couldn't load that reddit post."), err && err.detail);
+      if (err && err.needsSettings) BQChrome.snackbar(err.message, { actionLabel: "Settings", onAction: () => BQToolsSettings.open() });
     }
   }
 

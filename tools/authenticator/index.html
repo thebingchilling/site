@@ -45,7 +45,7 @@
 
     /* Desktop two-up: the account list runs down the left, Add and Backup
        stack beside it. */
-    @media (min-width: 1000px) { .hero + .card { grid-row: span 2; } }
+    @media (min-width: 1000px) { .app-main > .card:first-child { grid-row: span 2; } }
 
     .add-body { margin-top: 0.85rem; }
     .add-panel { display: none; }
@@ -144,15 +144,13 @@
       <button id="themeToggleBtn" class="icon-btn" type="button" aria-label="Theme: System (tap to change)" title="Theme">
         <span class="material-icons" aria-hidden="true" id="themeToggleIcon">brightness_auto</span>
       </button>
+      <button id="settingsBtn" class="icon-btn" type="button" aria-label="Settings" title="Settings">
+        <span class="material-icons" aria-hidden="true">settings</span>
+      </button>
     </div>
   </header>
 
   <main class="app-main tool-layout--split">
-    <div class="hero">
-      <div class="hero__icon"><span class="material-icons" aria-hidden="true">verified_user</span></div>
-      <h1 class="hero__title">Authenticator</h1>
-      <p class="hero__sub">Generate two-factor authentication codes for your accounts.</p>
-    </div>
 
     <div class="card">
       <div class="section-title"><h2>Your accounts</h2></div>
@@ -180,7 +178,6 @@
           <label class="dropzone" id="dropzone" for="qrFileInput">
             <span class="material-icons" aria-hidden="true">qr_code_scanner</span>
             <span class="dropzone__title">Drop a QR code image here, or tap to choose</span>
-            <span class="dropzone__sub">Decoded locally — the image is never uploaded</span>
             <input id="qrFileInput" type="file" accept="image/*" aria-label="Choose a QR code image" />
           </label>
         </div>
@@ -214,7 +211,6 @@
               <span class="material-icons" aria-hidden="true">expand_more</span>Advanced options
             </button>
             <div class="adv-grid" id="manualAdvGrid">
-              <p class="section-hint">How the account generates codes — almost every service uses the defaults below.</p>
               <div>
                 <label class="field-label" for="manualAlgo">Algorithm</label>
                 <div class="input-row">
@@ -262,7 +258,6 @@
 
     <div class="card">
       <div class="section-title"><h2>Backup</h2></div>
-      <p class="field-hint" style="margin: 0 0 0.8rem;">Export your accounts to a file, or restore from one. This is the only way to recover them if you clear browser data.</p>
       <div class="data-actions">
         <button class="btn btn--ghost" id="exportBtn" type="button">
           <span class="material-icons" aria-hidden="true">download</span>Export
@@ -274,10 +269,6 @@
       <input type="file" id="importFileInput" class="visually-hidden" accept="application/json,.json" aria-label="Accounts backup file to import" />
     </div>
 
-    <div class="card note-card">
-      <span class="material-icons" aria-hidden="true">shield</span>
-      <p>Codes come from combining your secret key with the current time (the TOTP standard) — no server round-trip needed to check them. QR setup codes are scanned and decoded locally with <a href="https://github.com/cozmo/jsQR" target="_blank" rel="noopener">jsQR</a>. Accounts are saved as plain, unencrypted text in your browser, so treat this device's storage like you would a password file.</p>
-    </div>
   </main>
 
   <!-- Bottom navigation (M3 NavigationBar) — shared destinations across
@@ -353,6 +344,7 @@
 </div>
 
 <script src="/shared/chrome.js"></script>
+<script src="/shared/tools-settings.js"></script>
 <script src="/tools/authenticator/vendor/jsQR.js"></script>
 <script>
 (function () {
@@ -362,7 +354,7 @@
   const escapeHtml = BQChrome.escapeHtml;
 
   BQChrome.initRipple(".icon-btn, .btn, .dropzone, .segmented__item, .account-card, .bottom-nav__item");
-  BQChrome.initTheme();
+  BQToolsSettings.init();
 
 
   /* ═══════════════════════════════════════════════════════════════════
