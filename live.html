@@ -40,11 +40,11 @@
 <link rel="preload" href="/shared/fonts/MaterialIcons-Regular.woff2" as="font" type="font/woff2" crossorigin />
 <script src="/shared/theme-init.js"></script>
 <script src="/shared/nav-init.js"></script>
-<!-- The other two tabs are fetched ahead of time (and prerendered once
-     the pointer heads for one), so switching tabs is instant. -->
+<!-- The other two tabs are fetched ahead of time (and prerendered the
+     moment one is pressed), so switching tabs is quick. -->
 <script type="speculationrules">
 {"prefetch":[{"urls":["/","/live","/tools/"],"eagerness":"eager"}],
- "prerender":[{"urls":["/","/live","/tools/"],"eagerness":"moderate"}]}
+ "prerender":[{"urls":["/","/live","/tools/"],"eagerness":"conservative"}]}
 </script>
   <link rel="stylesheet" href="/shared/tokens.css" />
   <link rel="stylesheet" href="/shared/chrome.css" />
@@ -1278,6 +1278,15 @@ async function loadChannels(url, kind) {
    XMLTV format: <programme channel="id" start="YYYYMMDDHHMMSS +ZZZZ" stop="...">
    Parsed lazily/in the background since the feed is a large (~8MB) file and
    shouldn't hold up showing the channel list. */
+/* The guide is big — a typical NZ feed is ~13 MB and 10,000 programmes —
+   and parsing it with DOMParser froze the page for seconds on a phone
+   (building a DOM for the whole file is most of that cost). So it is
+   fetched and parsed in a Web Worker with a plain string scanner that
+   only picks out what the app shows: title, episode name, description,
+   year, categories, episode numbers, ratings, star ratings, new/premiere/
+   repeat, pictures and the first few cast names. The page stays fully
+   responsive while it happens. Without Worker support the same functions
+   run on the main thread. */
 function parseXmltvDate(s) {
   const m = s && s.match(/^(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})\s*([+-]\d{4})?$/);
   if (!m) return null;
@@ -1287,94 +1296,111 @@ function parseXmltvDate(s) {
   return isNaN(date) ? null : date;
 }
 
-/* Every field XMLTV can carry on a <programme> is kept, not just the
-   title and times: sub-title (episode name), description, year,
-   categories, keywords, languages, length, country, links, every
-   episode-num system, video/audio details, repeat/new/premiere flags,
-   subtitles, ratings, star ratings, reviews, credits and every image.
-   Only the viewer-facing part is shown (the now/next panel, the guide
-   and openProgrammeDialog); the rest is there for search and later use. */
-function xmltvKids(node) { return node ? Array.from(node.children) : []; }
-function xmltvChildText(node, tag) {
-  for (const c of xmltvKids(node)) if (c.tagName === tag) return c.textContent.trim();
-  return "";
-}
-function parseXmltvProgramme(node) {
-  const p = {
-    title: "", subTitle: "", desc: "", date: "", categories: [], keywords: [],
-    language: "", origLanguage: "", length: "", icon: "", urls: [], countries: [],
-    episodeNums: [], video: null, audio: null, previouslyShown: null,
-    premiere: null, lastChance: null, isNew: false, subtitles: [],
-    ratings: [], starRatings: [], reviews: [], images: [], credits: [],
-  };
-  for (const c of xmltvKids(node)) {
-    const t = c.textContent.trim();
-    switch (c.tagName) {
-      case "title":        if (!p.title) p.title = t; break;
-      case "sub-title":    if (!p.subTitle) p.subTitle = t; break;
-      case "desc":         if (!p.desc || t.length > p.desc.length) p.desc = t; break;
-      case "date":         p.date = t; break;
-      case "category":     if (t && !p.categories.includes(t)) p.categories.push(t); break;
-      case "keyword":      if (t) p.keywords.push(t); break;
-      case "language":     p.language = t; break;
-      case "orig-language": p.origLanguage = t; break;
-      case "length":       p.length = t ? `${t} ${c.getAttribute("units") || ""}`.trim() : ""; break;
-      case "icon":         if (!p.icon) p.icon = c.getAttribute("src") || ""; break;
-      case "url":          if (t) p.urls.push(t); break;
-      case "country":      if (t) p.countries.push(t); break;
-      case "episode-num":  if (t) p.episodeNums.push({ system: c.getAttribute("system") || "xmltv_ns", value: t }); break;
-      case "video":
-        p.video = { present: xmltvChildText(c, "present"), colour: xmltvChildText(c, "colour"),
-                    aspect: xmltvChildText(c, "aspect"), quality: xmltvChildText(c, "quality") };
-        break;
-      case "audio":
-        p.audio = { present: xmltvChildText(c, "present"), stereo: xmltvChildText(c, "stereo") };
-        break;
-      case "previously-shown":
-        p.previouslyShown = { start: parseXmltvDate(c.getAttribute("start")), channel: c.getAttribute("channel") || "" };
-        break;
-      case "premiere":     p.premiere = t || true; break;
-      case "last-chance":  p.lastChance = t || true; break;
-      case "new":          p.isNew = true; break;
-      case "subtitles":    p.subtitles.push(c.getAttribute("type") || "yes"); break;
-      case "rating":
-        p.ratings.push({ system: c.getAttribute("system") || "", value: xmltvChildText(c, "value") });
-        break;
-      case "star-rating":
-        p.starRatings.push({ system: c.getAttribute("system") || "", value: xmltvChildText(c, "value") });
-        break;
-      case "review":       if (t) p.reviews.push({ source: c.getAttribute("source") || c.getAttribute("reviewer") || "", text: t }); break;
-      case "image":
-        if (t) p.images.push({ type: c.getAttribute("type") || "", orient: c.getAttribute("orient") || "", src: t });
-        break;
-      case "credits":
-        for (const cr of xmltvKids(c)) {
-          const name = cr.textContent.trim();
-          if (name) p.credits.push({ role: cr.tagName, name, character: cr.getAttribute("role") || "" });
-        }
-        break;
-    }
+function parseXmltvString(text) {
+  const ENT = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" };
+  function dec(str) {
+    let v = str.trim();
+    if (v.startsWith("<![CDATA[")) return v.slice(9, v.endsWith("]]>") ? -3 : undefined).trim();
+    if (v.indexOf("&") === -1) return v;
+    return v.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (m, e) => {
+      if (e[0] === "#") {
+        const n = e[1] === "x" || e[1] === "X" ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10);
+        try { return String.fromCodePoint(n); } catch (x) { return m; }
+      }
+      const r = ENT[e.toLowerCase()]; return r == null ? m : r;
+    });
   }
-  return p;
+  function attr(head, name) {
+    const m = new RegExp("\\s" + name + "\\s*=\\s*(?:\"([^\"]*)\"|'([^']*)')").exec(head);
+    return m ? dec(m[1] != null ? m[1] : m[2]) : "";
+  }
+  function innerValue(inner) {
+    const m = /<value(?:\s[^>]*)?>([\s\S]*?)<\/value>/.exec(inner);
+    return m ? dec(m[1]) : "";
+  }
+  const CHILD = /<(title|sub-title|desc|date|category|episode-num|rating|star-rating|previously-shown|new|premiere|image|icon|credits)\b([^>]*?)(\/?)>/g;
+
+  const map = new Map();
+  let pos = 0;
+  for (;;) {
+    const open = text.indexOf("<programme", pos);
+    if (open === -1) break;
+    const headEnd = text.indexOf(">", open);
+    if (headEnd === -1) break;
+    const head = text.slice(open + 10, headEnd);
+    if (head.endsWith("/")) { pos = headEnd + 1; continue; }
+    const close = text.indexOf("</programme>", headEnd);
+    if (close === -1) break;
+    pos = close + 12;
+
+    const channel = attr(head, "channel");
+    const start = parseXmltvDate(attr(head, "start"));
+    const stop = parseXmltvDate(attr(head, "stop"));
+    if (!channel || !start || !stop) continue;
+
+    const body = text.slice(headEnd + 1, close);
+    const p = {
+      start, stop, title: "", subTitle: "", desc: "", date: "", categories: [], episodeNums: [],
+      ratings: [], starRatings: [], previouslyShown: null, premiere: null, isNew: false,
+      images: [], icon: "", credits: [],
+    };
+    CHILD.lastIndex = 0;
+    let m;
+    while ((m = CHILD.exec(body))) {
+      const tag = m[1], tagHead = m[2], selfClosing = m[3] === "/";
+      let inner = "";
+      if (!selfClosing) {
+        const end = body.indexOf("</" + tag + ">", CHILD.lastIndex);
+        if (end === -1) continue;
+        inner = body.slice(CHILD.lastIndex, end);
+        CHILD.lastIndex = end + tag.length + 3;
+      }
+      switch (tag) {
+        case "title":       if (!p.title) p.title = dec(inner); break;
+        case "sub-title":   if (!p.subTitle) p.subTitle = dec(inner); break;
+        case "desc":        { const d = dec(inner); if (d.length > p.desc.length) p.desc = d; } break;
+        case "date":        p.date = dec(inner); break;
+        case "category":    { const c = dec(inner); if (c && !p.categories.includes(c)) p.categories.push(c); } break;
+        case "episode-num": { const v = dec(inner); if (v) p.episodeNums.push({ system: attr(tagHead, "system") || "xmltv_ns", value: v }); } break;
+        case "rating":      p.ratings.push({ system: attr(tagHead, "system"), value: innerValue(inner) }); break;
+        case "star-rating": p.starRatings.push({ system: attr(tagHead, "system"), value: innerValue(inner) }); break;
+        case "previously-shown": p.previouslyShown = true; break;
+        case "new":         p.isNew = true; break;
+        case "premiere":    p.premiere = true; break;
+        case "image":       { const src = dec(inner); if (src) p.images.push({ type: attr(tagHead, "type"), orient: attr(tagHead, "orient"), src }); } break;
+        case "icon":        if (!p.icon) p.icon = attr(tagHead, "src"); break;
+        case "credits": {
+          const re = /<(actor|presenter)\b[^>]*>([\s\S]*?)<\/\1>/g; let c;
+          while ((c = re.exec(inner)) && p.credits.length < 6) { const name = dec(c[2]); if (name) p.credits.push({ role: c[1], name }); }
+          break;
+        }
+      }
+    }
+    if (!p.title) continue;
+    let list = map.get(channel);
+    if (!list) map.set(channel, (list = []));
+    list.push(p);
+  }
+  for (const arr of map.values()) arr.sort((x, y) => x.start - y.start);
+  return map;
 }
 
-function parseXmltvText(text) {
-  const xml = new DOMParser().parseFromString(text, "text/xml");
-  const map = new Map();
-  const nodes = xml.getElementsByTagName("programme");
-  for (const node of nodes) {
-    const channel = node.getAttribute("channel");
-    const start = parseXmltvDate(node.getAttribute("start"));
-    const stop = parseXmltvDate(node.getAttribute("stop"));
-    if (!channel || !start || !stop) continue;
-    const prog = parseXmltvProgramme(node);
-    if (!prog.title) continue;
-    prog.start = start; prog.stop = stop;
-    if (!map.has(channel)) map.set(channel, []);
-    map.get(channel).push(prog);
+/* Fetch + parse, shared by the worker and the main-thread fallback.
+   Accepts a direct XMLTV url, or an M3U8 whose #EXTM3U header carries
+   the guide as url-tvg / x-tvg-url (some IPTV playlists do that). */
+async function fetchAndParseEpg(url) {
+  const res = await fetch(url, { cache: "no-store" });
+  if (!res.ok) throw new Error("EPG HTTP " + res.status);
+  let text = await res.text();
+  if (/^\s*#EXTM3U/i.test(text)) {
+    const m = text.match(/(?:url-tvg|x-tvg-url)="([^"]*)"/i);
+    const tvgUrl = m ? m[1].split(",")[0].trim() : "";
+    if (!tvgUrl) throw new Error("No EPG reference found in that playlist header");
+    const res2 = await fetch(new URL(tvgUrl, url).href, { cache: "no-store" });
+    if (!res2.ok) throw new Error("EPG HTTP " + res2.status);
+    text = await res2.text();
   }
-  for (const arr of map.values()) arr.sort((a, b) => a.start - b.start);
-  return map;
+  return parseXmltvString(text);
 }
 
 /* ── Derived programme details ── */
@@ -1435,22 +1461,30 @@ function fmtDuration(ms) {
   return Math.floor(m / 60) + " h" + (m % 60 ? " " + (m % 60) + " min" : "");
 }
 
-/* Accepts either a direct XMLTV url, or (since some IPTV M3U8 playlists
-   carry their EPG reference in the #EXTM3U header instead of a separate
-   file) an M3U8 url — in which case we follow its url-tvg/x-tvg-url. */
-async function loadEpgSmart(url) {
-  const res = await fetch(url, { cache: "no-store" });
-  if (!res.ok) throw new Error("EPG HTTP " + res.status);
-  let text = await res.text();
-  if (/^\s*#EXTM3U/i.test(text)) {
-    const m = text.match(/(?:url-tvg|x-tvg-url)="([^"]*)"/i);
-    const tvgUrl = m ? m[1].split(",")[0].trim() : "";
-    if (!tvgUrl) throw new Error("No EPG reference found in that playlist header");
-    const res2 = await fetch(tvgUrl, { cache: "no-store" });
-    if (!res2.ok) throw new Error("EPG HTTP " + res2.status);
-    text = await res2.text();
+// Runs fetchAndParseEpg in a Web Worker built from the functions above,
+// so neither the download's text decoding nor the parse touches the page's
+// main thread. Falls back to running it here if a worker can't be made.
+function loadEpgSmart(url) {
+  const abs = new URL(url, location.href).href;
+  let worker = null, blobUrl = "";
+  try {
+    const src = [parseXmltvDate, parseXmltvString, fetchAndParseEpg].map(f => f.toString()).join("\n") +
+      "\nself.onmessage = async (e) => { try { self.postMessage({ ok: true, map: await fetchAndParseEpg(e.data) }); }" +
+      " catch (err) { self.postMessage({ ok: false, error: String((err && err.message) || err) }); } };";
+    blobUrl = URL.createObjectURL(new Blob([src], { type: "text/javascript" }));
+    worker = new Worker(blobUrl);
+  } catch (e) {
+    if (blobUrl) URL.revokeObjectURL(blobUrl);
+    return fetchAndParseEpg(abs);
   }
-  return parseXmltvText(text);
+  return new Promise((resolve, reject) => {
+    const done = () => { worker.terminate(); URL.revokeObjectURL(blobUrl); };
+    worker.onmessage = (e) => { done(); e.data.ok ? resolve(e.data.map) : reject(new Error(e.data.error)); };
+    // A worker that fails to start (blocked by policy, say) shouldn't
+    // cost the guide: do it on the main thread instead.
+    worker.onerror = (e) => { e.preventDefault(); done(); fetchAndParseEpg(abs).then(resolve, reject); };
+    worker.postMessage(abs);
+  });
 }
 
 function fetchEpgInBackground(fallbackTvgUrl) {

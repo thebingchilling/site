@@ -63,18 +63,18 @@ html:active-view-transition-type(tab-forward, tab-back) .bottom-nav__item[aria-c
 html:active-view-transition-type(tab-forward, tab-back)::view-transition-old(root),
 html:active-view-transition-type(tab-forward, tab-back)::view-transition-new(root) { animation: none; }
 html:active-view-transition-type(tab-forward, tab-back)::view-transition-group(*) {
-  animation-duration: 0.34s;
+  animation-duration: 0.22s;
   animation-timing-function: var(--ease-emphasized);
 }
 html:active-view-transition-type(tab-forward, tab-back)::view-transition-group(page) { overflow: clip; }
-html:active-view-transition-type(tab-forward)::view-transition-old(page) { animation: bq-tab-out-start 0.2s var(--ease-emphasized) both; }
-html:active-view-transition-type(tab-forward)::view-transition-new(page) { animation: bq-tab-in-end 0.34s var(--ease-emphasized) 0.05s both; }
-html:active-view-transition-type(tab-back)::view-transition-old(page)    { animation: bq-tab-out-end 0.2s var(--ease-emphasized) both; }
-html:active-view-transition-type(tab-back)::view-transition-new(page)    { animation: bq-tab-in-start 0.34s var(--ease-emphasized) 0.05s both; }
-@keyframes bq-tab-out-start { to   { opacity: 0; transform: translateX(-36px); } }
-@keyframes bq-tab-out-end   { to   { opacity: 0; transform: translateX(36px); } }
-@keyframes bq-tab-in-end    { from { opacity: 0; transform: translateX(36px); } }
-@keyframes bq-tab-in-start  { from { opacity: 0; transform: translateX(-36px); } }
+html:active-view-transition-type(tab-forward)::view-transition-old(page) { animation: bq-tab-out-start 0.14s ease-out both; }
+html:active-view-transition-type(tab-forward)::view-transition-new(page) { animation: bq-tab-in-end 0.22s var(--ease-emphasized) both; }
+html:active-view-transition-type(tab-back)::view-transition-old(page)    { animation: bq-tab-out-end 0.14s ease-out both; }
+html:active-view-transition-type(tab-back)::view-transition-new(page)    { animation: bq-tab-in-start 0.22s var(--ease-emphasized) both; }
+@keyframes bq-tab-out-start { to   { opacity: 0; transform: translateX(-24px); } }
+@keyframes bq-tab-out-end   { to   { opacity: 0; transform: translateX(24px); } }
+@keyframes bq-tab-in-end    { from { opacity: 0; transform: translateX(24px); } }
+@keyframes bq-tab-in-start  { from { opacity: 0; transform: translateX(-24px); } }
 @media (prefers-reduced-motion: reduce) {
   html:active-view-transition-type(tab-forward, tab-back)::view-transition-group(*),
   html:active-view-transition-type(tab-forward, tab-back)::view-transition-old(*),

@@ -41,11 +41,11 @@
   <link rel="preload" href="/shared/fonts/MaterialIcons-Regular.woff2" as="font" type="font/woff2" crossorigin />
   <script src="/shared/theme-init.js"></script>
   <script src="/shared/nav-init.js"></script>
-  <!-- The other two tabs are fetched ahead of time (and prerendered once
-       the pointer heads for one), so switching tabs is instant. -->
+  <!-- The other two tabs are fetched ahead of time (and prerendered the
+       moment one is pressed), so switching tabs is quick. -->
   <script type="speculationrules">
   {"prefetch":[{"urls":["/","/live","/tools/"],"eagerness":"eager"}],
-   "prerender":[{"urls":["/","/live","/tools/"],"eagerness":"moderate"}]}
+   "prerender":[{"urls":["/","/live","/tools/"],"eagerness":"conservative"}]}
   </script>
   <link rel="stylesheet" href="/shared/tokens.css" />
   <link rel="stylesheet" href="/shared/chrome.css" />
