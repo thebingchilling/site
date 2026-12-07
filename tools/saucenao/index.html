@@ -4,17 +4,17 @@
   <meta charset="UTF-8" />
   <title>Reverse image search · Bingqilin</title>
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="description" content="Find the source of an image with SauceNAO — paste an image, give an image URL, or point it at a Reddit post to pick from its images." />
+  <meta name="description" content="Find the source of an image with SauceNAO — paste an image or give an image URL." />
   <link rel="canonical" href="https://thebingchilling.pages.dev/tools/saucenao/" />
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="Bingqilin" />
   <meta property="og:title" content="Reverse image search · Bingqilin" />
-  <meta property="og:description" content="Find the source of an image with SauceNAO — paste an image, give an image URL, or point it at a Reddit post to pick from its images." />
+  <meta property="og:description" content="Find the source of an image with SauceNAO — paste an image or give an image URL." />
   <meta property="og:url" content="https://thebingchilling.pages.dev/tools/saucenao/" />
   <meta property="og:image" content="https://thebingchilling.pages.dev/icons/icon-512.png" />
   <meta name="twitter:card" content="summary" />
   <meta name="twitter:title" content="Reverse image search · Bingqilin" />
-  <meta name="twitter:description" content="Find the source of an image with SauceNAO — paste an image, give an image URL, or point it at a Reddit post to pick from its images." />
+  <meta name="twitter:description" content="Find the source of an image with SauceNAO — paste an image or give an image URL." />
   <meta name="twitter:image" content="https://thebingchilling.pages.dev/icons/icon-512.png" />
   <meta name="theme-color" id="themeColorMeta" content="#f7ebdd" />
   <meta name="mobile-web-app-capable" content="yes" />
@@ -71,84 +71,6 @@
       background: var(--surface2);
       box-shadow: var(--el1);
     }
-
-    /* ── Reddit gallery ── */
-    .reddit-post-title {
-      margin: 0.7rem 0 0;
-      font: var(--type-title-small);
-      letter-spacing: var(--track-title-small);
-      line-height: 1.4;
-      color: var(--text);
-    }
-    .gallery-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); gap: 0.65rem; margin-top: 0.75rem; }
-    .gallery-item {
-      position: relative;
-      aspect-ratio: 1;
-      padding: 0;
-      border: 3px solid transparent;
-      border-radius: var(--shape-l);
-      cursor: pointer;
-      box-shadow: var(--el1);
-      transition: transform var(--t), box-shadow var(--t), border-color var(--t);
-    }
-    @media (hover: hover) { .gallery-item:hover { transform: translateY(-2px); box-shadow: var(--el2); } }
-    .gallery-item--selected { border-color: var(--md-primary); box-shadow: var(--el2); }
-    .gallery-item__select {
-      position: absolute;
-      inset: 0;
-      width: 100%;
-      height: 100%;
-      padding: 0;
-      border: none;
-      background: none;
-      border-radius: 13px;
-      overflow: hidden;
-      cursor: pointer;
-    }
-    .gallery-item__select:focus-visible { outline: 2px solid var(--md-primary); outline-offset: 2px; }
-    .gallery-item__select img { display: block; width: 100%; height: 100%; object-fit: contain; border-radius: 13px; }
-    .gallery-item__check {
-      position: absolute;
-      top: 6px;
-      right: 6px;
-      z-index: 2;
-      width: 28px;
-      height: 28px;
-      display: none;
-      align-items: center;
-      justify-content: center;
-      border-radius: 50%;
-      background: var(--md-primary);
-      color: var(--md-on-primary);
-      box-shadow: var(--el1);
-      pointer-events: none;
-    }
-    .gallery-item--selected .gallery-item__check { display: flex; }
-    .gallery-item__check .material-icons { font-size: 16px; }
-    /* Sits over a photo of unknown colour, so it carries its own
-       always-dark backdrop rather than a surface token. */
-    .gallery-item__download {
-      position: absolute;
-      bottom: 6px;
-      left: 6px;
-      z-index: 2;
-      width: 32px;
-      height: 32px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      border: none;
-      border-radius: 50%;
-      background: color-mix(in srgb, #000 55%, transparent);
-      color: var(--on-media);
-      cursor: pointer;
-      overflow: hidden;
-      transition: background var(--t);
-    }
-    @media (hover: hover) { .gallery-item__download:hover { background: color-mix(in srgb, #000 75%, transparent); } }
-    .gallery-item__download:focus-visible { outline: 2px solid var(--on-media); outline-offset: 2px; }
-    .gallery-item__download svg { width: 16px; height: 16px; }
-
 
     /* ── Results ── */
     .sauce-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 0.75rem; }
@@ -210,17 +132,7 @@
   </header>
 
   <main class="app-main tool-layout--search">
-
-    <div class="segmented" id="modeTabs" role="tablist" aria-label="Search by">
-      <button class="segmented__item segmented__item--active" type="button" role="tab" id="tabImage" aria-selected="true" aria-controls="panelImage" data-mode="image">
-        <span class="material-icons" aria-hidden="true">add_photo_alternate</span>Image
-      </button>
-      <button class="segmented__item" type="button" role="tab" id="tabReddit" aria-selected="false" aria-controls="panelReddit" data-mode="reddit">
-        <span class="material-icons" aria-hidden="true">forum</span>Reddit post
-      </button>
-    </div>
-
-    <div class="panel" id="panelImage" role="tabpanel" aria-labelledby="tabImage">
+    <div class="panel" id="panelImage">
       <label class="dropzone" id="dropzone" for="fileInput">
         <span class="material-icons" aria-hidden="true" id="dropzoneIcon">add_photo_alternate</span>
         <img class="dropzone__thumb hidden" id="dropzoneThumb" alt="" referrerpolicy="no-referrer" />
@@ -236,21 +148,6 @@
             </button>
           </div>
         </div>
-      </form>
-    </div>
-
-    <div class="panel hidden" id="panelReddit" role="tabpanel" aria-labelledby="tabReddit">
-      <form class="search-card" id="redditForm">
-        <div class="search-row">
-          <div class="field-outlined">
-            <input type="text" id="redditInput" placeholder="https://www.reddit.com/r/.../comments/..." autocomplete="off" spellcheck="false" inputmode="url" aria-label="Reddit post URL" />
-            <button type="button" class="icon-btn" id="redditPasteBtn" aria-label="Paste from clipboard">
-              <span class="material-icons" aria-hidden="true">content_paste</span>
-            </button>
-          </div>
-        </div>
-        <p class="reddit-post-title hidden" id="redditPostTitle"></p>
-        <div class="gallery-grid hidden" id="redditGallery"></div>
       </form>
     </div>
 
@@ -289,7 +186,7 @@
   const escapeHtml = BQChrome.escapeHtml;
   const safeUrl = BQChrome.safeUrl;
 
-  BQChrome.initRipple(".icon-btn, .btn, .segmented__item, .dropzone, .gallery-item__select, .gallery-item__download, .bottom-nav__item");
+  BQChrome.initRipple(".icon-btn, .btn, .dropzone, .bottom-nav__item");
   BQToolsSettings.init();
 
 
@@ -331,7 +228,7 @@
   }
 
   /* ═══════════════ Networking: proxy only ═══════════════
-     SauceNAO and Reddit both omit Access-Control-Allow-Origin on these
+     SauceNAO omits Access-Control-Allow-Origin on these
      endpoints, so a direct browser fetch is blocked outright — there's no
      point trying it first, straight through the proxy list instead. */
   async function fetchDirectOrProxied(url, opts) {
@@ -585,203 +482,22 @@
     });
   }
 
-  /* ═══════════════ Reddit OAuth ═══════════════
-     Reddit only answers authenticated API calls, so this uses the
-     "installed_client" grant (device-scoped, no login) with the client ID
-     of the person's own installed app, set in Settings. Calls then go to
-     oauth.reddit.com. */
-  const REDDIT_TOKEN_ENDPOINT = "https://www.reddit.com/api/v1/access_token";
-  let redditToken = null; // { clientId, value, expiresAt }
-
-  // A stable per-install device id, as the grant expects.
-  function getDeviceId() {
-    let stored = null;
-    try { stored = localStorage.getItem("bq_reddit_device_id"); } catch (e) {}
-    if (stored) return stored;
-    if (!getDeviceId._mem) {
-      getDeviceId._mem = (crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`);
-      try { localStorage.setItem("bq_reddit_device_id", getDeviceId._mem); } catch (e) {}
-    }
-    return getDeviceId._mem;
-  }
-
-  function redditSetupError(msg) {
-    const err = new Error(msg);
-    err.needsSettings = true;
-    return err;
-  }
-
-  async function getRedditToken() {
-    const clientId = BQToolsSettings.get("redditClientId").trim();
-    if (!clientId) throw redditSetupError("Add your Reddit client ID in Settings.");
-    if (redditToken && redditToken.clientId === clientId && redditToken.expiresAt > Date.now() + 30000) return redditToken.value;
-    const body = new URLSearchParams();
-    body.set("grant_type", "https://oauth.reddit.com/grants/installed_client");
-    body.set("device_id", getDeviceId());
-    let res;
+  function filenameFromUrl(url, idx) {
     try {
-      res = await fetchDirectOrProxied(REDDIT_TOKEN_ENDPOINT, {
-        method: "POST",
-        headers: {
-          "Authorization": "Basic " + btoa(clientId + ":"),
-          "Content-Type": "application/x-www-form-urlencoded"
-        },
-        body: body.toString()
-      });
-    } catch (e) {
-      throw redditSetupError("Reddit refused that client ID. Check it in Settings (it must be an installed app).");
-    }
-    const json = await res.json().catch(() => ({}));
-    if (!json.access_token) throw redditSetupError("Reddit refused that client ID. Check it in Settings (it must be an installed app).");
-    redditToken = { clientId, value: json.access_token, expiresAt: Date.now() + (json.expires_in || 3600) * 1000 };
-    return redditToken.value;
+      const last = new URL(url).pathname.split("/").filter(Boolean).pop();
+      if (last && /\.\w{2,5}$/.test(last)) return decodeURIComponent(last);
+    } catch (e) {}
+    return `image-${idx + 1}.jpg`;
   }
 
-  /* Reddit hands out several different link shapes depending on where you
-     copied it from, and only some of them are directly usable as an API
-     path:
-       - redd.it/<id>                          → straightforward
-       - reddit.com/r/x/comments/<id>/slug/...  → the id is right there,
-         even with extra trailing segments (a media/gallery viewer suffix,
-         query params, etc.) that would otherwise turn into an invalid
-         API path if passed through unchanged.
-       - reddit.com/gallery/<id>                → same id, different word
-       - reddit.com/r/x/s/<token>                → the mobile app's native
-         "Share" link. This is a redirect the id isn't recoverable from
-         client-side; it has to be resolved by actually following it. */
-  function toRedditApiPath(raw) {
-    let u;
-    try { u = new URL(raw.trim()); } catch (e) { throw new Error("That's not a valid URL — enter a full reddit.com or redd.it link."); }
-    const host = u.hostname.toLowerCase();
-    if (host === "redd.it" || host === "www.redd.it") {
-      const id = u.pathname.split("/").filter(Boolean)[0];
-      if (!id) throw new Error("Couldn't find a post ID in that link.");
-      return { path: `/comments/${id}` };
-    }
-    if (!/(^|\.)reddit\.com$/.test(host)) throw new Error("That's not a reddit.com link.");
-    const segments = u.pathname.split("/").filter(Boolean);
-    const commentsIdx = segments.indexOf("comments");
-    if (commentsIdx !== -1 && segments[commentsIdx + 1]) {
-      return { path: `/comments/${segments[commentsIdx + 1]}` };
-    }
-    const galleryIdx = segments.indexOf("gallery");
-    if (galleryIdx !== -1 && segments[galleryIdx + 1]) {
-      return { path: `/comments/${segments[galleryIdx + 1]}` };
-    }
-    const shareIdx = segments.indexOf("s");
-    if (shareIdx !== -1 && segments[shareIdx + 1]) {
-      return { shareUrl: u.toString() };
-    }
-    if (!segments.length) throw new Error("That reddit link doesn't point to a post.");
-    throw new Error("Couldn't find a post in that link.");
-  }
-
-  /* Resolves a mobile-app share link (…/s/<token>) to a real /comments/<id>
-     API path. Share links are a redirect reddit.com itself serves — the
-     same bot wall that blocks scraping blocks a direct browser fetch of
-     it too, so this goes through the CORS proxy, which follows the
-     redirect server-side and reports back the final URL it landed on via
-     the X-Final-Url response header. */
-  async function resolveShareLink(shareUrl) {
-    const res = await fetchDirectOrProxied(shareUrl, { method: "GET" });
-    const finalUrl = res.headers.get("X-Final-Url") || res.url;
-    if (!finalUrl) throw new Error("Couldn't resolve that share link.");
-    const match = finalUrl.match(/\/comments\/(\w+)/);
-    if (!match) throw new Error("Couldn't find a post in that share link.");
-    return `/comments/${match[1]}`;
-  }
-
-  async function resolveRedditPath(raw) {
-    const result = toRedditApiPath(raw);
-    return result.path || (await resolveShareLink(result.shareUrl));
-  }
-
-  /* reddit.com/media?url=<image url> is what you get from sharing straight
-     out of the image lightbox/viewer rather than the post itself — it's
-     not a post link at all, just a wrapper around an already-resolved
-     image URL sitting right there in the query string. No reddit API
-     call needed; the image URL can be searched directly. */
+  /* reddit.com/media?url=<image url> (sharing from Reddit's image viewer)
+     wraps an image URL in its query string; search that image directly. */
   function extractMediaViewerUrl(raw) {
     let u;
     try { u = new URL(raw.trim()); } catch (e) { return null; }
     if (!/(^|\.)reddit\.com$/.test(u.hostname.toLowerCase())) return null;
     if (u.pathname.replace(/\/+$/, "") !== "/media") return null;
     return u.searchParams.get("url") || null;
-  }
-
-  function decodeEntities(s) {
-    if (!s) return s;
-    return s.replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#0?39;/g, "'");
-  }
-
-  function isDirectImage(post) {
-    if (post.post_hint === "image") return true;
-    const url = post.url_overridden_by_dest || post.url || "";
-    return /\.(jpe?g|png|gif|webp|bmp)(\?|$)/i.test(url);
-  }
-
-  function extractRedditImages(post) {
-    const out = [];
-    // Every URL here comes out of Reddit's JSON and ends up in an <img
-    // src> and a download link, so it clears the scheme guard on the way
-    // in rather than at each of the places it is later used.
-    const push = (url, thumb) => {
-      const u = safeUrl(url);
-      if (u) out.push({ url: u, thumb: safeUrl(thumb) || u });
-    };
-    if (post.is_gallery && post.gallery_data && Array.isArray(post.gallery_data.items) && post.media_metadata) {
-      for (const item of post.gallery_data.items) {
-        const meta = post.media_metadata[item.media_id];
-        if (!meta) continue;
-        const src = meta.s || {};
-        const full = decodeEntities(src.u || src.gif || src.mp4 || "");
-        const thumb = decodeEntities((meta.p && meta.p[0] && meta.p[0].u) || full);
-        push(full, thumb);
-      }
-      if (out.length) return out;
-    }
-    if (isDirectImage(post)) {
-      const full = post.url_overridden_by_dest || post.url;
-      let thumb = post.thumbnail;
-      if (!thumb || !/^https?:\/\//.test(thumb)) {
-        const preview = post.preview && post.preview.images && post.preview.images[0];
-        thumb = preview ? decodeEntities((preview.resolutions && preview.resolutions[0] && preview.resolutions[0].url) || (preview.source && preview.source.url)) : full;
-      } else {
-        thumb = decodeEntities(thumb);
-      }
-      push(full, thumb);
-      return out;
-    }
-    if (post.preview && Array.isArray(post.preview.images) && post.preview.images.length) {
-      for (const img of post.preview.images) {
-        if (!img.source || !img.source.url) continue;
-        const full = decodeEntities(img.source.url);
-        const resIdx = img.resolutions && img.resolutions.length ? Math.min(2, img.resolutions.length - 1) : -1;
-        const thumb = resIdx >= 0 ? decodeEntities(img.resolutions[resIdx].url) : full;
-        push(full, thumb);
-      }
-    }
-    return out;
-  }
-
-  async function fetchRedditImages(postUrl) {
-    const path = await resolveRedditPath(postUrl);
-    const token = await getRedditToken();
-    const res = await fetchDirectOrProxied(`https://oauth.reddit.com${path}`, {
-      method: "GET",
-      headers: { "Authorization": "Bearer " + token }
-    });
-    const data = await res.json();
-    const listing = Array.isArray(data) ? data[0] : null;
-    const child = listing && listing.data && listing.data.children && listing.data.children[0];
-    let post = child && child.data;
-    if (!post) throw new Error("Couldn't read that reddit post (it may be private, quarantined, or deleted).");
-    if (!post.is_gallery && !isDirectImage(post) && Array.isArray(post.crosspost_parent_list) && post.crosspost_parent_list[0]) {
-      post = post.crosspost_parent_list[0];
-    }
-    const images = extractRedditImages(post);
-    if (!images.length) throw new Error("No images found in that post — it may be a text, link, or video post.");
-    return { title: post.title || "", images };
   }
 
   /* ═══════════════ Rendering helpers ═══════════════ */
@@ -947,6 +663,7 @@
     runSearch("file", file);
   }
   function runUrlSearch(url) {
+    url = extractMediaViewerUrl(url) || url;
     setDropzoneSelection(url);
     runSearch("url", url);
   }
@@ -1001,22 +718,6 @@
     openExternal(link.href);
   });
 
-  /* ═══════════════ Mode tabs ═══════════════ */
-  // BQChrome.initTabs owns aria-selected, the roving tabindex and
-  // Left/Right/Home/End; this only has to show the matching panel.
-  const panels = { image: $("panelImage"), reddit: $("panelReddit") };
-  const modeTabs = BQChrome.initTabs($("modeTabs"), (tab) => {
-    const mode = tab.dataset.mode;
-    Object.keys(panels).forEach((k) => panels[k].classList.toggle("hidden", k !== mode));
-  });
-  // Pasting an image while the Reddit tab is showing has to switch tabs
-  // from code — routed through initTabs so aria-selected and the roving
-  // tabindex move with the panel.
-  function selectTab(mode) {
-    const tab = $("modeTabs").querySelector('[data-mode="' + mode + '"]');
-    if (tab) modeTabs.select(tab);
-  }
-
   /* ═══════════════ Image panel: dropzone, file picker, clipboard paste ═══════════════ */
   const dropzone = $("dropzone"), fileInput = $("fileInput");
   ["dragenter", "dragover"].forEach((evt) => dropzone.addEventListener(evt, (e) => { e.preventDefault(); dropzone.classList.add("dropzone--drag"); }));
@@ -1038,10 +739,7 @@
     for (const item of items) {
       if (item.kind === "file" && item.type && item.type.indexOf("image/") === 0) {
         const file = item.getAsFile();
-        if (file) {
-          selectTab("image");
-          runFileSearch(file);
-        }
+        if (file) runFileSearch(file);
         e.preventDefault();
         return;
       }
@@ -1090,109 +788,6 @@
     }
   });
 
-  /* ═══════════════ Reddit panel: paste button, auto-search on input ═══════════════ */
-  let currentRedditImages = [];
-
-  function filenameFromUrl(url, idx) {
-    try {
-      const last = new URL(url).pathname.split("/").filter(Boolean).pop();
-      if (last && /\.\w{2,5}$/.test(last)) return decodeURIComponent(last);
-    } catch (e) {}
-    return `reddit-image-${idx + 1}.jpg`;
-  }
-
-  async function downloadImage(url, filename, btn) {
-    const original = btn.innerHTML;
-    btn.innerHTML = `<span class="spinner" style="width:12px;height:12px;border-width:2px;margin:0;"></span>`;
-    try {
-      const res = await fetchDirectOrProxied(url, { method: "GET" });
-      const blob = await res.blob();
-      const objectUrl = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = objectUrl;
-      a.download = filename;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      setTimeout(() => URL.revokeObjectURL(objectUrl), 10000);
-    } catch (e) {
-      showError("Couldn't download that image — " + BQChrome.errorText(e, "the request failed."));
-    } finally {
-      btn.innerHTML = original;
-    }
-  }
-
-  const DOWNLOAD_ICON = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M5 20h14"/></svg>`;
-
-  function renderGallery(images) {
-    currentRedditImages = images;
-    const grid = $("redditGallery");
-    grid.innerHTML = images.map((img, i) => `
-      <div class="gallery-item" data-idx="${i}">
-        <button class="gallery-item__select" type="button" aria-label="Select image ${i + 1} of ${images.length}">
-          <img src="${escapeHtml(img.thumb)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.style.visibility='hidden'" />
-        </button>
-        <span class="gallery-item__check"><span class="material-icons" aria-hidden="true">check</span></span>
-        <button class="gallery-item__download" type="button" aria-label="Download image ${i + 1}" title="Download">${DOWNLOAD_ICON}</button>
-      </div>`).join("");
-    grid.classList.toggle("hidden", images.length === 0);
-    grid.querySelectorAll(".gallery-item").forEach((item) => {
-      const idx = parseInt(item.dataset.idx, 10);
-      item.querySelector(".gallery-item__select").addEventListener("click", () => {
-        grid.querySelectorAll(".gallery-item").forEach((el) => el.classList.remove("gallery-item--selected"));
-        item.classList.add("gallery-item--selected");
-        const img = currentRedditImages[idx];
-        if (img) runUrlSearch(img.url);
-      });
-      item.querySelector(".gallery-item__download").addEventListener("click", (e) => {
-        e.stopPropagation();
-        const img = currentRedditImages[idx];
-        if (img) downloadImage(img.url, filenameFromUrl(img.url, idx), e.currentTarget);
-      });
-    });
-    if (images.length === 1) grid.querySelector(".gallery-item__select").click();
-  }
-
-  async function loadRedditGallery(postUrl) {
-    if (busy) return;
-    resetOutputs();
-    $("redditGallery").innerHTML = "";
-    $("redditGallery").classList.add("hidden");
-    $("redditPostTitle").classList.add("hidden");
-    $("redditPostTitle").textContent = "";
-    const mediaUrl = extractMediaViewerUrl(postUrl);
-    if (mediaUrl) { runUrlSearch(mediaUrl); return; }
-    setBusy(true, "Loading reddit post…");
-    try {
-      const { title, images } = await fetchRedditImages(postUrl);
-      setBusy(false);
-      if (title) { $("redditPostTitle").textContent = title; $("redditPostTitle").classList.remove("hidden"); }
-      renderGallery(images);
-    } catch (err) {
-      setBusy(false);
-      showError(BQChrome.errorText(err, "Couldn't load that reddit post."), err && err.detail);
-      if (err && err.needsSettings) BQChrome.snackbar(err.message, { actionLabel: "Settings", onAction: () => BQToolsSettings.open() });
-    }
-  }
-
-  const redditInput = $("redditInput");
-  function submitRedditSearch() {
-    const val = redditInput.value.trim();
-    if (val) loadRedditGallery(val);
-  }
-  const debouncedRedditSearch = debounce(submitRedditSearch, 600);
-  redditInput.addEventListener("input", debouncedRedditSearch);
-  // Same double-fire fix as the image-URL form above — cancel the pending
-  // debounced search before submit's immediate one.
-  $("redditForm").addEventListener("submit", (e) => { e.preventDefault(); debouncedRedditSearch.cancel(); submitRedditSearch(); });
-  $("redditPasteBtn").addEventListener("click", async () => {
-    try {
-      const text = await navigator.clipboard.readText();
-      if (text) { redditInput.value = text.trim(); loadRedditGallery(text.trim()); }
-    } catch (e) {
-      showError("Couldn't read the clipboard — your browser may need permission, or paste with Ctrl/Cmd+V instead.");
-    }
-  });
 })();
 </script>
 </body>

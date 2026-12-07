@@ -1204,7 +1204,6 @@ a.btn[href] {
   color: var(--text-muted);
 }
 .sheet__add-btn { align-self: flex-start; }
-.sheet__link { align-self: flex-start; font: var(--type-body-small); color: var(--md-primary); }
 /* Inline code in a hint reads as a value, not as a code block. */
 /* Inline code in sheet prose. .note-card is in here because the one place
    a chrome:// URL has to be quoted verbatim is an install note, and a bare

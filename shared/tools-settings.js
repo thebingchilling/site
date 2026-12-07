@@ -13,7 +13,6 @@ window.BQToolsSettings = (function () {
 
   const KEYS = {
     saucenaoKey: "bq_saucenao_key_idx",
-    redditClientId: "bq_reddit_client_id",
   };
 
   function get(name) {
@@ -57,11 +56,6 @@ window.BQToolsSettings = (function () {
               '<button class="segmented__item" data-v="0" type="button" role="radio">' + ICON("vpn_key") + "Key 1</button>" +
               '<button class="segmented__item" data-v="1" type="button" role="radio">' + ICON("vpn_key") + "Key 2</button>" +
             "</div>" +
-            '<label class="field-label" for="tsRedditId">Reddit client ID</label>' +
-            '<div class="input-row">' +
-              '<input id="tsRedditId" type="text" placeholder="Installed app client ID" autocomplete="off" autocapitalize="off" spellcheck="false" />' +
-            "</div>" +
-            '<a class="sheet__link" href="https://www.reddit.com/prefs/apps" target="_blank" rel="noopener noreferrer">reddit.com/prefs/apps</a>' +
           "</div>" +
         "</div>" +
       "</div>";
@@ -81,7 +75,6 @@ window.BQToolsSettings = (function () {
     const scrim = build();
     const themeGroup = scrim.querySelector("#tsTheme");
     const keyGroup = scrim.querySelector("#tsSauceKey");
-    const redditInput = scrim.querySelector("#tsRedditId");
 
     const theme = BQChrome.initTheme({ onChange: (pref) => syncSegmented(themeGroup, pref) });
     themeGroup.querySelectorAll(".segmented__item").forEach((b) =>
@@ -90,12 +83,9 @@ window.BQToolsSettings = (function () {
     keyGroup.querySelectorAll(".segmented__item").forEach((b) =>
       b.addEventListener("click", () => { set("saucenaoKey", b.dataset.v); syncSegmented(keyGroup, b.dataset.v); }));
 
-    redditInput.addEventListener("input", () => set("redditClientId", redditInput.value.trim()));
-
     const ctl = BQChrome.dialog(scrim, { initialFocus: () => scrim.querySelector("#toolsSettingsClose") });
     function open() {
       syncSegmented(keyGroup, get("saucenaoKey") === "1" ? "1" : "0");
-      redditInput.value = get("redditClientId");
       ctl.open();
     }
     scrim.querySelector("#toolsSettingsClose").addEventListener("click", ctl.close);
