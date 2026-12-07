@@ -1435,6 +1435,14 @@ a.btn[href] {
 }
 
 .player-header-row { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; margin-bottom: 0.5rem; }
+/* The Player's title lives in the header row. On a phone it wraps onto
+   its own line under Back and the actions; from 1000px it sits between
+   them, so the video starts one row higher. */
+.player-header-row:has(> .player-heading) { flex-wrap: wrap; row-gap: 0.15rem; }
+.player-heading { order: 3; flex: 1 0 100%; min-width: 0; }
+.player-heading .view-title { margin: 0; }
+.player-heading .view-meta { margin-top: 0.1rem; }
+.player-heading .view-meta:empty { display: none; }
 .player-header-right { display: flex; align-items: center; gap: 0.4rem; min-width: 0; }
 
 /* Back out of the player / detail view. A text button with a leading
@@ -1596,6 +1604,15 @@ a.btn[href] {
 }
 /* Live hides its video player for radio; the stage goes with it. */
 #viewPlayer .player-stage:has(> .player-wrap.hidden) { display: none; }
+@media (min-width: 1000px) {
+  /* .app-main already pads the page on a desktop; the view's own padding
+     on top of that is what left the player boxed in with dead space. */
+  #viewPlayer.view--active { padding-top: 0; padding-left: 0; padding-right: 0; }
+  #viewPlayer .player-header-row { flex-wrap: nowrap; margin-bottom: 0.6rem; }
+  #viewPlayer .player-heading { order: 0; flex: 1 1 0; padding: 0 0.5rem; }
+  #viewPlayer .player-heading .view-title { font: var(--type-title-large); letter-spacing: var(--track-title-large); }
+  #viewPlayer .player-stage { margin-top: 0; }
+}
 #viewPlayer .player-stage > .player-wrap {
   flex: none;
   width: min(100cqw, 100cqh * 16 / 9);

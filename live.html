@@ -167,27 +167,104 @@
     .mini-player__btn .material-icons { font-size: 20px; }
 
     /* ── EPG: now/next on the player page ── */
+    /* ── Now / next panel (Player) ──
+       Under the video. Each row is a button: it opens the programme
+       dialog with everything the guide has on that programme. Stacked on
+       a phone; one slim strip beside each other on a desktop (see the
+       min-width: 1000px block below). */
     .epg-info {
       display: flex;
       flex-direction: column;
-      gap: 0.5rem;
-      margin: 0.5rem 0 0.65rem;
-      padding: 0.7rem 0.8rem;
+      gap: 0.35rem;
+      margin: 0.6rem 0 0;
+      padding: 0.35rem;
       border-radius: var(--shape-m);
       background: var(--surface);
       box-shadow: var(--el1);
     }
-    .epg-row { display: flex; flex-direction: column; gap: 0.2rem; }
+    .epg-row {
+      position: relative;
+      overflow: hidden;
+      isolation: isolate;
+      display: flex;
+      align-items: flex-start;
+      gap: 0.7rem;
+      width: 100%;
+      min-width: 0;
+      padding: 0.45rem 0.5rem;
+      border: none;
+      border-radius: var(--shape-s);
+      background: none;
+      color: inherit;
+      text-align: left;
+      font: inherit;
+      cursor: pointer;
+    }
+    .epg-row::before { content: ""; position: absolute; inset: 0; background: currentColor; opacity: 0; pointer-events: none; transition: opacity var(--t); }
+    @media (hover: hover) { .epg-row:hover::before { opacity: var(--state-hover); } }
+    .epg-row:active::before { opacity: var(--state-press); }
+    .epg-row:focus-visible { outline: 2px solid var(--md-primary); outline-offset: -2px; }
+    .epg-row__art {
+      flex-shrink: 0;
+      width: 112px;
+      aspect-ratio: 16 / 9;
+      overflow: hidden;
+      border-radius: var(--shape-s);
+      background: var(--md-surface-container-high);
+    }
+    .epg-row--no-art .epg-row__art { display: none; }
+    .epg-row__art img { display: block; width: 100%; height: 100%; object-fit: cover; }
+    .epg-row__body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0.15rem; }
+    .epg-row__top { display: flex; align-items: baseline; gap: 0.5rem; }
     .epg-label {
       font: var(--type-label-small);
       letter-spacing: 0.06em;
       text-transform: uppercase;
       color: var(--md-primary);
     }
-    .epg-title { font: var(--type-title-small); letter-spacing: var(--track-title-small); color: var(--text); }
+    .epg-title { font: var(--type-title-small); letter-spacing: var(--track-title-small); color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .epg-sub { font: var(--type-body-small); letter-spacing: var(--track-body-small); color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .epg-time { font: var(--type-body-small); letter-spacing: var(--track-body-small); color: var(--text-faint); }
-    .epg-progress { height: 4px; overflow: hidden; border-radius: var(--shape-full); background: var(--md-surface-container-high); }
-    .epg-progress-fill { height: 100%; border-radius: var(--shape-full); background: var(--md-error); }
+    .epg-desc {
+      display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
+      font: var(--type-body-small); letter-spacing: var(--track-body-small); line-height: 1.4; color: var(--text-muted);
+    }
+    .epg-chips { display: flex; flex-wrap: wrap; gap: 0.25rem; }
+    .epg-chip {
+      padding: 0.05rem 0.4rem;
+      border-radius: var(--shape-xs);
+      background: var(--md-surface-container-high);
+      color: var(--text-muted);
+      font: var(--type-label-small);
+      letter-spacing: var(--track-label-small);
+      white-space: nowrap;
+    }
+    .epg-progress { display: block; height: 4px; margin-top: 0.2rem; overflow: hidden; border-radius: var(--shape-full); background: var(--md-surface-container-high); }
+    .epg-progress-fill { display: block; height: 100%; border-radius: var(--shape-full); background: var(--md-error); }
+    .epg-info > .epg-guide-btn { margin: 0.1rem 0.5rem 0.35rem; }
+    @media (min-width: 1000px) {
+      /* One slim strip under the video: Now (with its picture) takes the
+         room, Next and Full guide sit beside it. */
+      .epg-info { flex-direction: row; align-items: stretch; }
+      .epg-row--now { flex: 2 1 0; }
+      .epg-row--next { flex: 1 1 0; border-left: 1px solid var(--border); border-radius: 0 var(--shape-s) var(--shape-s) 0; }
+      .epg-row__art { width: 144px; }
+      .epg-desc { -webkit-line-clamp: 1; }
+      .epg-info > .epg-guide-btn { align-self: center; margin: 0 0.5rem; flex-shrink: 0; }
+    }
+    @media (max-height: 640px) { .epg-desc { display: none; } }
+
+    /* ── Programme details dialog ── */
+    .prog-dialog { max-width: 560px; }
+    .prog-hero { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: var(--shape-m); background: var(--md-surface-container-high); margin-bottom: 0.75rem; }
+    .prog-live { display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.6rem; }
+    .prog-live .guide-live-tag { margin-left: 0; }
+    .prog-live .epg-progress { flex: 1; margin: 0; }
+    .prog-subline { margin: 0 0 0.5rem; font: var(--type-title-small); letter-spacing: var(--track-title-small); color: var(--text); }
+    .prog-dialog .epg-chips { margin-bottom: 0.75rem; }
+    .prog-cast { margin: 0; font: var(--type-body-small); letter-spacing: var(--track-body-small); color: var(--text-muted); }
+    .prog-cast span { color: var(--text-faint); }
+    .prog-desc { margin: 0 0 0.9rem; font: var(--type-body-medium); letter-spacing: var(--track-body-medium); line-height: var(--leading-prose); color: var(--text-muted); }
     .epg-guide-btn {
       position: relative;
       overflow: hidden;
@@ -242,7 +319,26 @@
     .guide-day[open] .guide-day__meta .material-icons { transform: rotate(180deg); }
     .guide-day__count { font: var(--type-body-small); letter-spacing: var(--track-body-small); color: var(--text-faint); }
     .guide-list { display: flex; flex-direction: column; gap: 0.15rem; padding: 0 0.2rem 0.7rem; }
-    .guide-row { display: flex; gap: 0.6rem; padding: 0.4rem; border-radius: var(--shape-s); }
+    .guide-row {
+      position: relative;
+      overflow: hidden;
+      isolation: isolate;
+      display: flex;
+      align-items: flex-start;
+      gap: 0.6rem;
+      width: 100%;
+      padding: 0.5rem 0.4rem;
+      border: none;
+      border-radius: var(--shape-s);
+      background: none;
+      color: inherit;
+      text-align: left;
+      font: inherit;
+      cursor: pointer;
+    }
+    .guide-row::before { content: ""; position: absolute; inset: 0; background: currentColor; opacity: 0; pointer-events: none; transition: opacity var(--t); }
+    @media (hover: hover) { .guide-row:hover::before { opacity: var(--state-hover); } }
+    .guide-row:focus-visible { outline: 2px solid var(--md-primary); outline-offset: -2px; }
     .guide-row--live { background: var(--md-primary-container); }
     .guide-row__time {
       flex-shrink: 0;
@@ -253,8 +349,12 @@
       color: var(--text-faint);
     }
     .guide-row--live .guide-row__time { color: var(--md-on-primary-container); font-weight: 600; }
+    .guide-row__main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0.1rem; }
     .guide-row__title { font: var(--type-body-medium); letter-spacing: var(--track-body-medium); color: var(--text); }
     .guide-row--live .guide-row__title { color: var(--md-on-primary-container); font-weight: 600; }
+    .guide-row__sub { font: var(--type-body-small); letter-spacing: var(--track-body-small); color: var(--text-muted); }
+    .guide-row--live .guide-row__sub { color: var(--md-on-primary-container); opacity: 0.85; }
+    .guide-row__chevron { flex-shrink: 0; align-self: center; font-size: 20px; color: var(--text-faint); }
     .guide-live-tag {
       display: inline-block;
       margin-left: 0.35rem;
@@ -648,31 +748,16 @@
         <button id="backFromPlayer" class="player-back" type="button" aria-label="Back">
           <span class="material-icons" aria-hidden="true">arrow_back</span><span id="backFromPlayerLabel">Back</span>
         </button>
-        <div style="display:flex; align-items:center; gap:0.4rem;">
+        <div class="player-heading">
+          <h2 id="playerTitle" class="view-title"></h2>
+          <p id="playerMeta" class="view-meta"></p>
+        </div>
+        <div class="player-header-right">
           <button id="pipBtn" class="icon-btn hidden" type="button" aria-label="Picture-in-picture" title="Picture-in-picture">
             <span class="material-icons" aria-hidden="true">picture_in_picture_alt</span>
           </button>
           <span id="liveBadge" class="live-badge"><span class="live-dot"></span>LIVE</span>
         </div>
-      </div>
-      <h2 id="playerTitle" class="view-title" style="margin:0 0 0.15rem;"></h2>
-      <p id="playerMeta" class="view-meta" style="margin:0 0 0.4rem;"></p>
-
-      <div id="epgInfo" class="epg-info hidden">
-        <div id="epgNowRow" class="epg-row hidden">
-          <span class="epg-label">NOW</span>
-          <span id="epgNowTitle" class="epg-title"></span>
-          <div class="epg-progress"><div id="epgProgressFill" class="epg-progress-fill" style="width:0%"></div></div>
-          <span id="epgNowTime" class="epg-time"></span>
-        </div>
-        <div id="epgNextRow" class="epg-row hidden">
-          <span class="epg-label">NEXT</span>
-          <span id="epgNextTitle" class="epg-title"></span>
-          <span id="epgNextTime" class="epg-time"></span>
-        </div>
-        <button id="viewGuideBtn" class="epg-guide-btn" type="button">
-          <span class="material-icons" aria-hidden="true">calendar_month</span>Full guide
-        </button>
       </div>
 
       <div class="player-stage">
@@ -686,6 +771,30 @@
           </div>
           <video id="videoEl" controls playsinline></video>
         </div>
+      </div>
+
+      <div id="epgInfo" class="epg-info hidden">
+        <button id="epgNowRow" class="epg-row epg-row--now hidden" type="button">
+          <span class="epg-row__art"><img id="epgNowImg" alt="" class="hidden" /></span>
+          <span class="epg-row__body">
+            <span class="epg-row__top"><span class="epg-label">Now</span><span id="epgNowTime" class="epg-time"></span></span>
+            <span id="epgNowTitle" class="epg-title"></span>
+            <span id="epgNowSub" class="epg-sub"></span>
+            <span id="epgNowChips" class="epg-chips"></span>
+            <span id="epgNowDesc" class="epg-desc"></span>
+            <span class="epg-progress"><span id="epgProgressFill" class="epg-progress-fill" style="width:0%"></span></span>
+          </span>
+        </button>
+        <button id="epgNextRow" class="epg-row epg-row--next hidden" type="button">
+          <span class="epg-row__body">
+            <span class="epg-row__top"><span class="epg-label">Next</span><span id="epgNextTime" class="epg-time"></span></span>
+            <span id="epgNextTitle" class="epg-title"></span>
+            <span id="epgNextSub" class="epg-sub"></span>
+          </span>
+        </button>
+        <button id="viewGuideBtn" class="epg-guide-btn" type="button">
+          <span class="material-icons" aria-hidden="true">calendar_month</span>Full guide
+        </button>
       </div>
 
       <div id="radioPlayerWrap" class="radio-player hidden">
@@ -863,6 +972,22 @@
   </div>
 </div>
 
+<!-- One programme, everything the guide knows about it -->
+<div id="progModal" class="scrim scrim--center hidden" role="dialog" aria-modal="true" aria-labelledby="progModalTitle" aria-hidden="true">
+  <div class="dialog prog-dialog">
+    <div class="dialog__header">
+      <div>
+        <h3 id="progModalTitle" class="dialog__title"></h3>
+        <p id="progModalSub" class="dialog__sub"></p>
+      </div>
+      <button id="progModalClose" class="icon-btn" type="button" aria-label="Close">
+        <span class="material-icons" aria-hidden="true">close</span>
+      </button>
+    </div>
+    <div id="progModalBody" class="dialog__body"></div>
+  </div>
+</div>
+
 <script src="/shared/chrome.js"></script>
 <script src="/shared/feed.js"></script>
 <script>
@@ -878,7 +1003,7 @@ const safeUrl = BQChrome.safeUrl;
    ─────────────────────────────────────────────────────
    See index.html for the full rationale — same mechanism, kept in sync.
 ═══════════════════════════════════════════════════════ */
-BQChrome.initRipple(".icon-btn, .btn, .media-card, .player-back, .bottom-nav__item, .mini-player, .mini-player__btn, .segmented__item, .epg-guide-btn");
+BQChrome.initRipple(".icon-btn, .btn, .media-card, .player-back, .bottom-nav__item, .mini-player, .mini-player__btn, .segmented__item, .epg-guide-btn, .epg-row, .guide-row");
 
 /* ── Swipe-back — see index.html for the full rationale. Same mechanism,
    kept in sync; the invocation is wired up at the bottom of this script. ── */
@@ -1154,6 +1279,77 @@ function parseXmltvDate(s) {
   return isNaN(date) ? null : date;
 }
 
+/* Every field XMLTV can carry on a <programme> is kept, not just the
+   title and times: sub-title (episode name), description, year,
+   categories, keywords, languages, length, country, links, every
+   episode-num system, video/audio details, repeat/new/premiere flags,
+   subtitles, ratings, star ratings, reviews, credits and every image.
+   Only the viewer-facing part is shown (the now/next panel, the guide
+   and openProgrammeDialog); the rest is there for search and later use. */
+function xmltvKids(node) { return node ? Array.from(node.children) : []; }
+function xmltvChildText(node, tag) {
+  for (const c of xmltvKids(node)) if (c.tagName === tag) return c.textContent.trim();
+  return "";
+}
+function parseXmltvProgramme(node) {
+  const p = {
+    title: "", subTitle: "", desc: "", date: "", categories: [], keywords: [],
+    language: "", origLanguage: "", length: "", icon: "", urls: [], countries: [],
+    episodeNums: [], video: null, audio: null, previouslyShown: null,
+    premiere: null, lastChance: null, isNew: false, subtitles: [],
+    ratings: [], starRatings: [], reviews: [], images: [], credits: [],
+  };
+  for (const c of xmltvKids(node)) {
+    const t = c.textContent.trim();
+    switch (c.tagName) {
+      case "title":        if (!p.title) p.title = t; break;
+      case "sub-title":    if (!p.subTitle) p.subTitle = t; break;
+      case "desc":         if (!p.desc || t.length > p.desc.length) p.desc = t; break;
+      case "date":         p.date = t; break;
+      case "category":     if (t && !p.categories.includes(t)) p.categories.push(t); break;
+      case "keyword":      if (t) p.keywords.push(t); break;
+      case "language":     p.language = t; break;
+      case "orig-language": p.origLanguage = t; break;
+      case "length":       p.length = t ? `${t} ${c.getAttribute("units") || ""}`.trim() : ""; break;
+      case "icon":         if (!p.icon) p.icon = c.getAttribute("src") || ""; break;
+      case "url":          if (t) p.urls.push(t); break;
+      case "country":      if (t) p.countries.push(t); break;
+      case "episode-num":  if (t) p.episodeNums.push({ system: c.getAttribute("system") || "xmltv_ns", value: t }); break;
+      case "video":
+        p.video = { present: xmltvChildText(c, "present"), colour: xmltvChildText(c, "colour"),
+                    aspect: xmltvChildText(c, "aspect"), quality: xmltvChildText(c, "quality") };
+        break;
+      case "audio":
+        p.audio = { present: xmltvChildText(c, "present"), stereo: xmltvChildText(c, "stereo") };
+        break;
+      case "previously-shown":
+        p.previouslyShown = { start: parseXmltvDate(c.getAttribute("start")), channel: c.getAttribute("channel") || "" };
+        break;
+      case "premiere":     p.premiere = t || true; break;
+      case "last-chance":  p.lastChance = t || true; break;
+      case "new":          p.isNew = true; break;
+      case "subtitles":    p.subtitles.push(c.getAttribute("type") || "yes"); break;
+      case "rating":
+        p.ratings.push({ system: c.getAttribute("system") || "", value: xmltvChildText(c, "value") });
+        break;
+      case "star-rating":
+        p.starRatings.push({ system: c.getAttribute("system") || "", value: xmltvChildText(c, "value") });
+        break;
+      case "review":       if (t) p.reviews.push({ source: c.getAttribute("source") || c.getAttribute("reviewer") || "", text: t }); break;
+      case "image":
+        if (t) p.images.push({ type: c.getAttribute("type") || "", orient: c.getAttribute("orient") || "", src: t });
+        break;
+      case "credits":
+        for (const cr of xmltvKids(c)) {
+          const name = cr.textContent.trim();
+          if (name) p.credits.push({ role: cr.tagName, name, character: cr.getAttribute("role") || "" });
+        }
+        break;
+    }
+  }
+  return p;
+}
+
 function parseXmltvText(text) {
   const xml = new DOMParser().parseFromString(text, "text/xml");
   const map = new Map();
@@ -1162,14 +1358,70 @@ function parseXmltvText(text) {
     const channel = node.getAttribute("channel");
     const start = parseXmltvDate(node.getAttribute("start"));
     const stop = parseXmltvDate(node.getAttribute("stop"));
-    const titleEl = node.getElementsByTagName("title")[0];
-    const title = titleEl ? titleEl.textContent.trim() : "";
-    if (!channel || !start || !stop || !title) continue;
+    if (!channel || !start || !stop) continue;
+    const prog = parseXmltvProgramme(node);
+    if (!prog.title) continue;
+    prog.start = start; prog.stop = stop;
     if (!map.has(channel)) map.set(channel, []);
-    map.get(channel).push({ start, stop, title });
+    map.get(channel).push(prog);
   }
   for (const arr of map.values()) arr.sort((a, b) => a.start - b.start);
   return map;
+}
+
+/* ── Derived programme details ── */
+// xmltv_ns is zero-based "season.episode.part", each optionally "n/total":
+// "3.3.0" is season 4, episode 4. An "onscreen" value wins when present.
+function programmeEpisode(p) {
+  const on = p.episodeNums.find(e => e.system === "onscreen");
+  if (on) return on.value;
+  const ns = p.episodeNums.find(e => e.system === "xmltv_ns");
+  if (!ns) return "";
+  const [se, ep, part] = ns.value.split(".").map(x => (x || "").trim());
+  const num = (x) => { const m = /^(\d+)(?:\s*\/\s*(\d+))?$/.exec(x || ""); return m ? { n: Number(m[1]) + 1, of: m[2] ? Number(m[2]) : 0 } : null; };
+  const S = num(se), E = num(ep), P = num(part);
+  const bits = [];
+  if (S) bits.push("S" + S.n);
+  if (E) bits.push("E" + E.n + (E.of ? ` of ${E.of}` : ""));
+  if (P && P.of > 1) bits.push(`Part ${P.n} of ${P.of}`);
+  return bits.join(" ");
+}
+function programmeSubline(p) {
+  return [programmeEpisode(p), p.subTitle].filter(Boolean).join(" · ");
+}
+// Sky's image URLs carry [width]/[height] placeholders to fill in.
+function sizedImage(src, w, h) {
+  return safeUrl(String(src || "").replace(/\[width\]/g, w).replace(/\[height\]/g, h));
+}
+function programmeImage(p, kind) {
+  const order = kind === "poster" ? ["poster"] : ["still", "backdrop"];
+  for (const type of order) {
+    const img = p.images.find(i => i.type === type);
+    if (img) return kind === "poster" ? sizedImage(img.src, 342, 513) : sizedImage(img.src, 640, 360);
+  }
+  if (kind === "poster") return "";
+  const any = p.images.find(i => i.orient === "L") || p.images[0];
+  if (any) return sizedImage(any.src, 640, 360);
+  return p.icon ? sizedImage(p.icon, 640, 360) : "";
+}
+function programmeYear(p) { const m = /^(\d{4})/.exec(p.date || ""); return m ? m[1] : p.date; }
+function programmeChips(p) {
+  // Only what a viewer reads at a glance: genre, year, classification,
+  // score, and whether it's new or a repeat.
+  const chips = [];
+  if (p.categories[0]) chips.push(p.categories[0]);
+  const year = programmeYear(p); if (year) chips.push(year);
+  const rating = p.ratings.find(r => r.value); if (rating) chips.push(rating.value);
+  const stars = p.starRatings.find(r => r.value); if (stars) chips.push("★ " + stars.value.replace(/\/10$/, ""));
+  if (p.premiere) chips.push("Premiere");
+  else if (p.isNew) chips.push("New");
+  else if (p.previouslyShown) chips.push("Repeat");
+  return chips;
+}
+function fmtDuration(ms) {
+  const m = Math.round(ms / 60000);
+  if (m < 60) return m + " min";
+  return Math.floor(m / 60) + " h" + (m % 60 ? " " + (m % 60) + " min" : "");
 }
 
 /* Accepts either a direct XMLTV url, or (since some IPTV M3U8 playlists
@@ -1852,24 +2104,76 @@ function updateEpgPanel() {
   guideBtn.classList.remove("hidden");
 
   const nn = nowNextFor(currentPlayerChannel.id);
+  epgPanelProgs = { now: nn && nn.current, next: nn && nn.next };
   if (nn && nn.current) {
+    const c = nn.current;
     nowRow.classList.remove("hidden");
-    $("epgNowTitle").textContent = nn.current.title;
-    const pct = Math.min(100, Math.max(0, ((Date.now() - nn.current.start) / (nn.current.stop - nn.current.start)) * 100));
+    $("epgNowTitle").textContent = c.title;
+    setText($("epgNowSub"), programmeSubline(c));
+    const chips = $("epgNowChips");
+    chips.innerHTML = programmeChips(c).map(t => `<span class="epg-chip">${escapeHtml(t)}</span>`).join("");
+    chips.classList.toggle("hidden", !chips.children.length);
+    setText($("epgNowDesc"), c.desc);
+    const img = $("epgNowImg"), src = programmeImage(c, "still");
+    if (src) { if (img.getAttribute("src") !== src) img.src = src; img.classList.remove("hidden"); }
+    else { img.removeAttribute("src"); img.classList.add("hidden"); }
+    nowRow.classList.toggle("epg-row--no-art", !src);
+    const pct = Math.min(100, Math.max(0, ((Date.now() - c.start) / (c.stop - c.start)) * 100));
     $("epgProgressFill").style.width = pct.toFixed(1) + "%";
-    $("epgNowTime").textContent = `${fmtTime(nn.current.start)} – ${fmtTime(nn.current.stop)}`;
+    $("epgNowTime").textContent = `${fmtTime(c.start)} – ${fmtTime(c.stop)}`;
+    nowRow.setAttribute("aria-label", `On now: ${c.title}${c.subTitle ? ", " + c.subTitle : ""}, ${fmtTime(c.start)} to ${fmtTime(c.stop)}. Show details`);
   } else {
     nowRow.classList.add("hidden");
   }
 
   if (nn && nn.next) {
+    const n = nn.next;
     nextRow.classList.remove("hidden");
-    $("epgNextTitle").textContent = nn.next.title;
-    $("epgNextTime").textContent = `${fmtTime(nn.next.start)} – ${fmtTime(nn.next.stop)}`;
+    $("epgNextTitle").textContent = n.title;
+    setText($("epgNextSub"), programmeSubline(n));
+    $("epgNextTime").textContent = `${fmtTime(n.start)} – ${fmtTime(n.stop)}`;
+    nextRow.setAttribute("aria-label", `Next: ${n.title}${n.subTitle ? ", " + n.subTitle : ""}, ${fmtTime(n.start)}. Show details`);
   } else {
     nextRow.classList.add("hidden");
   }
 }
+let epgPanelProgs = { now: null, next: null };
+function setText(el, text) { el.textContent = text || ""; el.classList.toggle("hidden", !text); }
+$("epgNowRow").addEventListener("click", () => { if (epgPanelProgs.now) openProgrammeDialog(epgPanelProgs.now, currentPlayerChannel); });
+$("epgNextRow").addEventListener("click", () => { if (epgPanelProgs.next) openProgrammeDialog(epgPanelProgs.next, currentPlayerChannel); });
+
+/* ═══════════ Programme details (popup) ═══════════
+   What a viewer wants to know about one programme: picture, episode,
+   a few tags, the synopsis and who's in it. Opens over the player's
+   now/next panel and over the full guide. */
+function openProgrammeDialog(p, channel) {
+  const now = new Date();
+  const live = p.start <= now && now < p.stop;
+  $("progModalTitle").textContent = p.title;
+  $("progModalSub").textContent = [channel && channel.name, dayLabel(p.start), `${fmtTime(p.start)} – ${fmtTime(p.stop)}`, fmtDuration(p.stop - p.start)].filter(Boolean).join(" · ");
+
+  const parts = [];
+  const hero = programmeImage(p, "still");
+  if (hero) parts.push(`<img class="prog-hero" src="${escapeAttr(hero)}" alt="" loading="lazy" />`);
+  if (live) {
+    const pct = Math.min(100, Math.max(0, ((now - p.start) / (p.stop - p.start)) * 100));
+    parts.push(`<div class="prog-live"><span class="guide-live-tag">LIVE</span><span class="epg-progress"><span class="epg-progress-fill" style="width:${pct.toFixed(1)}%"></span></span></div>`);
+  }
+  const sub = programmeSubline(p);
+  if (sub) parts.push(`<p class="prog-subline">${escapeHtml(sub)}</p>`);
+  const chips = programmeChips(p);
+  if (chips.length) parts.push(`<div class="epg-chips">${chips.map(t => `<span class="epg-chip">${escapeHtml(t)}</span>`).join("")}</div>`);
+  if (p.desc) parts.push(`<p class="prog-desc">${escapeHtml(p.desc)}</p>`);
+
+  const cast = p.credits.filter(c => c.role === "actor" || c.role === "presenter").slice(0, 4).map(c => c.name);
+  if (cast.length) parts.push(`<p class="prog-cast"><span>Starring</span> ${escapeHtml(cast.join(", "))}</p>`);
+
+  $("progModalBody").innerHTML = parts.join("");
+  $("progModalBody").scrollTop = 0;
+  progDialog.open();
+}
+const progDialog = BQChrome.dialog($("progModal"), { initialFocus: () => $("progModalClose") });
+$("progModalClose").addEventListener("click", () => progDialog.close());
 
 /* ═══════════ Full multi-day guide (popup) ═══════════ */
 function dayKey(d) { return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`; }
@@ -1913,15 +2217,25 @@ function openGuideModal(channel) {
         <div class="guide-list">
           ${progs.map(p => {
             const isLive = p.start <= now && now < p.stop;
-            return `<div class="guide-row ${isLive ? "guide-row--live" : ""}">
-              <div class="guide-row__time">${fmtTime(p.start)}</div>
-              <div class="guide-row__title">${escapeHtml(p.title)}${isLive ? '<span class="guide-live-tag">LIVE</span>' : ""}</div>
-            </div>`;
+            const sub = programmeSubline(p);
+            return `<button type="button" class="guide-row ${isLive ? "guide-row--live" : ""}" data-idx="${list.indexOf(p)}">
+              <span class="guide-row__time">${fmtTime(p.start)}</span>
+              <span class="guide-row__main">
+                <span class="guide-row__title">${escapeHtml(p.title)}${isLive ? '<span class="guide-live-tag">LIVE</span>' : ""}</span>
+                ${sub ? `<span class="guide-row__sub">${escapeHtml(sub)}</span>` : ""}
+              </span>
+              <span class="material-icons guide-row__chevron" aria-hidden="true">chevron_right</span>
+            </button>`;
           }).join("")}
         </div>
       </details>`).join("");
   }
 
+  body.onclick = (e) => {
+    const row = e.target.closest(".guide-row[data-idx]"); if (!row) return;
+    const prog = list && list[Number(row.dataset.idx)];
+    if (prog) openProgrammeDialog(prog, channel);
+  };
   guideDialog.open();
 }
 
@@ -1982,7 +2296,7 @@ function renderEpgSearch(hits, query) {
     const body = document.createElement("div"); body.className = "epg-result__body";
     const t = document.createElement("div"); t.className = "epg-result__title"; t.textContent = programme.title;
     const m = document.createElement("div"); m.className = "epg-result__meta";
-    m.textContent = channel.name + " · " + fmtTime(programme.start) + "–" + fmtTime(programme.stop);
+    m.textContent = [programmeSubline(programme), channel.name, fmtTime(programme.start) + "–" + fmtTime(programme.stop)].filter(Boolean).join(" · ");
     body.appendChild(t); body.appendChild(m);
     const when = document.createElement("span"); when.className = "epg-result__when";
     when.textContent = live ? "NOW" : whenLabel(programme.start);

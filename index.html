@@ -85,6 +85,17 @@
       display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
     }
     @media (max-height: 560px) { #viewPlayer .now-playing-card__overview { display: none; } }
+    /* Desktop: one slim strip under the video instead of a tall card —
+       "Now playing · title · S1 · E1" on one line, the synopsis on the
+       next, Roll and Next to the right. */
+    @media (min-width: 1000px) {
+      #playerTitle { -webkit-line-clamp: 1; }
+      #viewPlayer .now-playing-card { flex-direction: row; align-items: center; gap: 1rem; margin-top: 0.6rem; padding: 0.55rem 0.6rem 0.55rem 0.85rem; }
+      #viewPlayer .now-playing-card__body { display: grid; grid-template-columns: auto minmax(0, auto) 1fr; align-items: baseline; column-gap: 0.6rem; row-gap: 0.15rem; }
+      #viewPlayer .now-playing-card__title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      #viewPlayer .now-playing-card__overview { grid-column: 1 / -1; margin-top: 0; -webkit-line-clamp: 1; }
+      #viewPlayer .now-playing-card__actions { flex-shrink: 0; }
+    }
 
     /* ── Share button (M3 tonal, compact) ── */
     .share-btn {
@@ -809,6 +820,9 @@
           <span class="material-icons" aria-hidden="true">arrow_back</span>
           <span>Back</span>
         </button>
+        <div class="player-heading">
+          <h2 id="playerTitle" class="view-title"></h2>
+        </div>
         <div class="player-header-right">
           <button id="playerFullscreenBtn" class="icon-btn" type="button" aria-label="Fullscreen">
             <span class="material-icons" aria-hidden="true" id="playerFullscreenIcon">fullscreen</span>
@@ -818,7 +832,6 @@
           </button>
         </div>
       </div>
-      <h2 id="playerTitle" class="view-title" style="margin:0 0 0.35rem;"></h2>
       <div class="player-stage">
         <div class="player-wrap" id="playerWrap">
           <div id="playerOverlay" class="player-overlay" role="status" aria-live="polite">
