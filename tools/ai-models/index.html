@@ -92,8 +92,6 @@
     .chart .halo { fill: none; stroke: var(--text); stroke-width: 2; }
     .chart .level { font-weight: 700; text-anchor: middle; pointer-events: none; }
     .chart .grid--fine { opacity: 0.25; }
-    .chart .leader { stroke-width: 1; opacity: 0.7; }
-    .chart .spot { stroke: none; }
     .faded { opacity: 0.13; }
     .tip {
       position: absolute;
@@ -787,55 +785,22 @@
     const inView = (p) => p.x >= PAD.l - 1 && p.x <= W - PAD.r + 1 && p.y >= PAD.t - 1 && p.y <= H - PAD.b + 1;
     lines.forEach((s) => points.push(...s.dots.filter(inView)));
     points.sort((a, b) => a.x - b.x || b.m.intel - a.m.intel);
-    spreadOut(points, r, W, H);
     // The highlighted model goes last, so it's on top of the rest.
     const order = [...points].sort((a, b) => (a.name === focus) - (b.name === focus));
     const fade = (p) => (focus && p.name !== focus ? " faded" : "");
     order.forEach((p) => {
-      if (Math.hypot(p.bx - p.x, p.by - p.y) < 2) return;
-      const lead = el("line", { class: "leader" + fade(p), x1: p.x, y1: p.y, x2: p.bx, y2: p.by }), spot = el("circle", { class: "spot" + fade(p), cx: p.x, cy: p.y, r: 2 });
-      lead.style.stroke = spot.style.fill = colorOf(p.name);
-      svg.append(lead, spot);
-    });
-    order.forEach((p) => {
-      const g = el("g", { class: "node" + fade(p) }), dot = marker(p.name, p.bx, p.by, r), text = level(p.m);
+      const g = el("g", { class: "node" + fade(p) }), dot = marker(p.name, p.x, p.y, r), text = level(p.m);
       g.append(dot);
       svg.append(g);
+      p.node = g;
       if (!text) return;
-      const size = r * (small ? 1.08 : 1), t = el("text", { class: "level", x: p.bx, y: p.by + size * 0.36 }, text);
+      const size = r * (small ? 1.08 : 1), t = el("text", { class: "level", x: p.x, y: p.y + size * 0.36 }, text);
       t.style.fontSize = size + "px";
       t.style.fill = inkOn(dot);
       g.append(t);
     });
     cursor.replaceChildren();
     svg.append(cursor);
-  }
-
-  /* Moves dots just far enough apart that none covers another. (x, y) stays
-     the true position, which the lines run through; (bx, by) is where the
-     dot is drawn, tied back to it by a short leader. */
-  function spreadOut(list, r, W, H) {
-    const gap = 2 * r + 2, n = list.length;
-    list.forEach((p) => { p.bx = p.x; p.by = p.y; });
-    for (let round = 0; round < 240; round++) {
-      let clash = false;
-      // Pulled back toward home early on, then only pushed apart.
-      if (round < 120) list.forEach((p) => { p.bx += (p.x - p.bx) * 0.04; p.by += (p.y - p.by) * 0.04; });
-      for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) {
-        const a = list[i], b = list[j];
-        let dx = b.bx - a.bx, dy = b.by - a.by, d = Math.hypot(dx, dy);
-        if (d >= gap - 0.05) continue;
-        clash = true;
-        if (d < 0.01) { dx = Math.cos(i * 2.4 + j); dy = Math.sin(i * 2.4 + j); d = 1; }
-        const push = (gap - Math.min(d, gap)) / 2 / d;
-        a.bx -= dx * push; a.by -= dy * push; b.bx += dx * push; b.by += dy * push;
-      }
-      list.forEach((p) => {
-        p.bx = Math.min(W - r - 1, Math.max(PAD.l + r, p.bx));
-        p.by = Math.min(H - PAD.b - r, Math.max(PAD.t - 6 + r, p.by));
-      });
-      if (!clash) break;
-    }
   }
 
   function details(m) {
@@ -861,12 +826,13 @@
     tip.replaceChildren(name, by, dl);
     tip.classList.remove("hidden");
     const W = $("chart").clientWidth, H = $("chart").clientHeight;
-    const w = tip.offsetWidth, h = tip.offsetHeight, px = p.bx, py = p.by;
+    const w = tip.offsetWidth, h = tip.offsetHeight, px = p.x, py = p.y;
     const x = px + 14 + w <= W ? px + 14 : px - 14 - w >= 0 ? px - 14 - w : Math.max(0, Math.min(W - w, px - w / 2));
     const beside = x >= px || x + w <= px;
     const y = beside ? Math.max(0, Math.min(H - h, py - h / 2)) : py - 14 - h >= 0 ? py - 14 - h : py + 14;
     tip.style.left = x + "px"; tip.style.top = y + "px";
-    cursor.replaceChildren(el("circle", { class: "halo", cx: p.bx, cy: p.by, r: $("chart").clientWidth < 600 ? 9 : 12 }));
+    svg.insertBefore(p.node, cursor);   // to the front, if others cover it
+    cursor.replaceChildren(el("circle", { class: "halo", cx: p.x, cy: p.y, r: $("chart").clientWidth < 600 ? 9 : 12 }));
   }
 
   /* ── Pointer: hover or tap for details, drag to pan, pinch or wheel to zoom ── */
@@ -874,12 +840,12 @@
     const box = svg.getBoundingClientRect();
     return { x: e.clientX - box.left, y: e.clientY - box.top };
   }
-  function nearest(e) {
-    const c = at(e);
-    let hit = null, best = 24;
-    points.forEach((p) => { const d = Math.hypot(p.bx - c.x, p.by - c.y); if (d < best) { best = d; hit = p; } });
-    return hit;
+  // Everything within reach of the pointer, closest first.
+  function reach(e, limit) {
+    const c = at(e), far = (p) => Math.hypot(p.x - c.x, p.y - c.y);
+    return points.filter((p) => far(p) < limit).sort((a, b) => far(a) - far(b));
   }
+  let hovered = null;
   const down = new Map();   // pointers currently pressed
   let start = null, dragged = false;
   const spread = () => {
@@ -895,7 +861,10 @@
   svg.addEventListener("pointermove", (e) => {
     if (!down.has(e.pointerId)) {
       if (e.pointerType === "touch") return;
-      const p = nearest(e);
+      // Only when it changes, or moving a hair would undo a click's choice.
+      const p = reach(e, 24)[0] || null;
+      if (p === hovered) return;
+      hovered = p;
       if (p) showTip(p); else hideTip();
       return;
     }
@@ -913,7 +882,7 @@
     else if (zoomed()) move(before, after, 1);
   });
   ["pointerup", "pointercancel"].forEach((t) => window.addEventListener(t, (e) => down.delete(e.pointerId)));
-  svg.addEventListener("pointerleave", (e) => { if (e.pointerType !== "touch") hideTip(); });
+  svg.addEventListener("pointerleave", (e) => { if (e.pointerType !== "touch") { hovered = null; hideTip(); } });
   // iOS Safari ignores touch-action for pinches that start on the page.
   svg.addEventListener("touchmove", (e) => { if (e.touches.length > 1 && e.cancelable) e.preventDefault(); }, { passive: false });
   svg.addEventListener("wheel", (e) => {
@@ -924,7 +893,9 @@
   }, { passive: false });
   svg.addEventListener("click", (e) => {
     if (dragged) return;
-    const p = nearest(e);
+    // Clicking again on overlapping dots steps through them.
+    const pile = reach(e, 14), i = pile.findIndex((p) => p.m.id === active);
+    const p = pile.length ? pile[(i + 1) % pile.length] : reach(e, 24)[0];
     if (p) showTip(p); else hideTip();
   });
   svg.addEventListener("dblclick", (e) => move(at(e), at(e), 2));
