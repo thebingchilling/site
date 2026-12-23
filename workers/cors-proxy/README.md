@@ -16,6 +16,8 @@ to it manually (Cloudflare dashboard, or `wrangler deploy` if you set up a
   required for Reddit's OAuth token exchange (`Basic` auth) and its
   Bearer-token API calls in `tools/saucenao/index.html` — dropping it
   breaks both silently (Reddit just rejects the request).
+- Forwards `X-Api-Key`, but only to `https://artificialanalysis.ai`, for
+  `tools/ai-models/index.html`.
 - Sets a fixed desktop-Chrome `User-Agent` on every proxied request,
   since some upstreams (including whichever WAF fronts saucenao.com)
   reject requests that self-identify as a bot/library/proxy.

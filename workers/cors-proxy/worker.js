@@ -49,7 +49,7 @@ function corsHeaders(origin) {
     // fine in desktop Chrome) parse a combined "*, Authorization" value
     // more strictly and don't treat it as covering Authorization at all.
     // An explicit list has no such ambiguity in any browser.
-    "Access-Control-Allow-Headers": "Content-Type, Authorization, Accept",
+    "Access-Control-Allow-Headers": "Content-Type, Authorization, Accept, X-Api-Key",
     // Response headers are invisible to cross-origin JS unless listed
     // here explicitly — X-Final-Url carries the post-redirect URL (see
     // its use below) and would otherwise silently read back empty.
@@ -123,6 +123,12 @@ export default {
     // it through instead of silently dropping it.
     const auth = request.headers.get("Authorization");
     if (auth) fwdHeaders.set("Authorization", auth);
+    // Artificial Analysis (tools/ai-models) authenticates with x-api-key.
+    // Sent to that host only, so a key can't leak to any other target.
+    const apiKey = request.headers.get("X-Api-Key");
+    if (apiKey && targetUrl.protocol === "https:" && targetUrl.hostname === "artificialanalysis.ai") {
+      fwdHeaders.set("X-Api-Key", apiKey);
+    }
 
     const hasBody = request.method !== "GET" && request.method !== "HEAD";
 

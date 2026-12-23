@@ -1,0 +1,718 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>AI model value · Bingqilin</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="description" content="AI model intelligence plotted against cost." />
+  <meta name="robots" content="noindex" />
+  <link rel="canonical" href="https://thebingchilling.pages.dev/tools/ai-models/" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="Bingqilin" />
+  <meta property="og:title" content="AI model value · Bingqilin" />
+  <meta property="og:description" content="AI model intelligence plotted against cost." />
+  <meta property="og:url" content="https://thebingchilling.pages.dev/tools/ai-models/" />
+  <meta property="og:image" content="https://thebingchilling.pages.dev/icons/icon-512.png" />
+  <meta name="twitter:card" content="summary" />
+  <meta name="twitter:title" content="AI model value · Bingqilin" />
+  <meta name="twitter:description" content="AI model intelligence plotted against cost." />
+  <meta name="twitter:image" content="https://thebingchilling.pages.dev/icons/icon-512.png" />
+  <meta name="theme-color" id="themeColorMeta" content="#f7ebdd" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="AI models" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="color-scheme" content="light dark" />
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+  <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png" />
+  <link rel="icon" type="image/png" sizes="16x16" href="/icons/favicon-16.png" />
+  <!-- The icon font is font-display: block (a ligature font that
+       swaps in shows the literal glyph names first), so every icon
+       on the page waits on this one file. Start it with the CSS
+       rather than after it. crossorigin is required even
+       same-origin: fonts are always fetched in CORS mode. -->
+  <link rel="preload" href="/shared/fonts/MaterialIcons-Regular.woff2" as="font" type="font/woff2" crossorigin />
+  <script src="/shared/theme-init.js"></script>
+  <link rel="stylesheet" href="/shared/tokens.css" />
+  <link rel="stylesheet" href="/shared/chrome.css" />
+  <link rel="stylesheet" href="/shared/ui.css" />
+  <style>
+    /* Page-specific only. Colour, type, shape and motion come from
+       /shared/tokens.css; the app shell from /shared/chrome.css;
+       buttons, cards, fields, dialogs and the rest from
+       /shared/ui.css. */
+
+    .panel {
+      margin-bottom: 1rem;
+      padding: 1rem;
+      border-radius: var(--shape-l);
+      background: var(--md-surface-container-low);
+      box-shadow: var(--el1);
+    }
+    .filters { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: center; }
+    .filters .field-outlined { flex: 1 1 220px; min-width: 0; }
+    .filters select {
+      flex: 0 1 auto;
+      min-width: 0;
+      max-width: 100%;
+      min-height: 40px;
+      padding: 0 0.85rem;
+      border: 1px solid var(--md-outline-variant);
+      border-radius: var(--shape-full);
+      background: var(--surface-raised);
+      box-shadow: var(--el1);
+      color: var(--text);
+      font: var(--type-label-medium);
+      cursor: pointer;
+    }
+    .filters select:focus-visible { outline: 2px solid var(--md-primary); outline-offset: 2px; }
+    .filters .chip { min-height: 40px; }
+
+    .panel__head { display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.5rem; }
+    .panel__title { flex: 1; min-width: 0; margin: 0; font: var(--type-title-medium); color: var(--text); }
+    .chart { position: relative; }
+    .chart svg { display: block; width: 100%; touch-action: pan-y; cursor: crosshair; border-radius: var(--shape-s); }
+    .chart svg:focus-visible { outline: 2px solid var(--md-primary); outline-offset: 2px; }
+    .chart text { font: 400 11px/1 var(--font, system-ui, sans-serif); font-family: inherit; fill: var(--text-muted); }
+    .chart .grid { stroke: var(--md-outline-variant); stroke-width: 1; opacity: 0.55; }
+    .chart .frontier { fill: none; stroke: var(--md-primary); stroke-width: 2; stroke-linejoin: round; }
+    /* The outline keeps near-black and near-white company colours visible
+       on either theme's surface. */
+    .chart .dot { stroke: var(--md-outline); stroke-width: 1; }
+    .chart .dot--dim { opacity: 0.55; }
+    .chart .halo { fill: none; stroke: var(--text); stroke-width: 2; }
+    .chart .dot-label {
+      font-weight: 600; fill: var(--text);
+      paint-order: stroke; stroke: var(--md-surface-container-low); stroke-width: 3px; stroke-linejoin: round;
+      pointer-events: none;
+    }
+    .tip {
+      position: absolute;
+      z-index: 2;
+      width: max-content;
+      max-width: min(260px, 90%);
+      padding: 0.65rem 0.8rem;
+      border-radius: var(--shape-m);
+      background: var(--surface-raised);
+      box-shadow: var(--el3);
+      color: var(--text);
+      font: var(--type-body-small);
+      pointer-events: none;
+    }
+    .tip strong { display: block; font: var(--type-title-small); overflow-wrap: anywhere; }
+    .tip dl { display: grid; grid-template-columns: auto auto; gap: 0.15rem 0.9rem; margin: 0.4rem 0 0; }
+    .tip dt { color: var(--text-muted); }
+    .tip dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+    .legend { display: flex; flex-wrap: wrap; gap: 0.35rem 0.9rem; margin-top: 0.6rem; font: var(--type-body-small); color: var(--text-muted); }
+    .legend span { display: inline-flex; align-items: center; gap: 0.35rem; }
+    .swatch { flex-shrink: 0; display: inline-block; width: 10px; height: 10px; border-radius: 50%; border: 1px solid var(--md-outline); }
+    .legend .line-key { width: 18px; height: 2px; background: var(--md-primary); }
+    .note { margin: 0.6rem 0 0; font: var(--type-body-small); color: var(--text-muted); }
+    .note a { color: var(--primary-dark); }
+    .note--error { color: var(--md-error); }
+    .note:empty { display: none; }
+
+    .table-scroll { overflow-x: auto; }
+    .models { width: 100%; border-collapse: collapse; font: var(--type-body-small); color: var(--text); }
+    .models th, .models td { padding: 0.5rem 0.6rem; border-bottom: 1px solid var(--border); text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+    .models th:first-child, .models td:first-child { text-align: left; white-space: normal; min-width: 150px; }
+    .models th:nth-child(2), .models td:nth-child(2) { text-align: left; }
+    .models th { padding: 0; }
+    .models button { border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+    .models button:focus-visible { outline: 2px solid var(--md-primary); outline-offset: -2px; }
+    .models th button { width: 100%; min-height: 40px; padding: 0.4rem 0.6rem; text-align: inherit; font-weight: 600; color: var(--text-muted); }
+    .models th[aria-sort] button { color: var(--text); }
+    .models td:first-child button { min-height: 32px; padding: 0; text-align: left; overflow-wrap: anywhere; }
+    .models tr.selected td { background: var(--md-surface-container-high); }
+    .models td .swatch { margin-right: 0.4rem; }
+    .models td .material-icons { margin-left: 0.25rem; font-size: 14px; vertical-align: -2px; color: var(--md-primary); }
+    #showAll { margin-top: 0.75rem; }
+  </style>
+</head>
+<body>
+<div class="app">
+  <header class="top-bar">
+    <div class="top-bar__brand">
+      <span class="top-bar__name">🍦 Bingqilin</span>
+    </div>
+    <div class="top-bar__actions">
+      <button id="themeToggleBtn" class="icon-btn" type="button" aria-label="Theme: System (tap to change)" title="Theme">
+        <span class="material-icons" aria-hidden="true" id="themeToggleIcon">brightness_auto</span>
+      </button>
+      <button id="settingsBtn" class="icon-btn" type="button" aria-label="Settings" title="Settings">
+        <span class="material-icons" aria-hidden="true">settings</span>
+      </button>
+    </div>
+  </header>
+
+  <main class="app-main tool-layout--search">
+    <div class="panel filters">
+      <div class="field-outlined">
+        <span class="material-icons" aria-hidden="true">search</span>
+        <input type="search" id="q" placeholder="Search models…" autocomplete="off" aria-label="Search models" />
+      </div>
+      <select id="metric" aria-label="Cost measure">
+        <option value="task">Cost per task</option>
+        <option value="total">Cost to run the index</option>
+        <option value="input">Input price</option>
+        <option value="output">Output price</option>
+      </select>
+      <select id="company" aria-label="Company"><option value="">All companies</option></select>
+      <select id="since" aria-label="Release date">
+        <option value="0">Any release date</option>
+        <option value="3">Last 3 months</option>
+        <option value="6">Last 6 months</option>
+        <option value="12">Last 12 months</option>
+      </select>
+      <button id="best" class="chip" type="button" aria-pressed="false">Best value only</button>
+    </div>
+
+    <div id="message"></div>
+
+    <div id="content" class="hidden">
+      <section class="panel" aria-labelledby="chartTitle">
+        <div class="panel__head">
+          <h1 class="panel__title" id="chartTitle">Intelligence vs cost</h1>
+          <button id="clearSel" class="btn btn--text btn--sm hidden" type="button" aria-label="Clear selection">Clear</button>
+          <button id="refresh" class="icon-btn" type="button" aria-label="Refresh data" title="Refresh data"><span class="material-icons" aria-hidden="true">refresh</span></button>
+        </div>
+        <div class="chart" id="chart"><div class="tip hidden" id="tip"></div></div>
+        <div class="legend" id="legend"></div>
+        <p class="note" id="omitted"></p>
+        <p class="note note--error" id="staleNote" role="status"></p>
+        <p class="note">Data: <a href="https://artificialanalysis.ai/" target="_blank" rel="noopener">Artificial Analysis</a><span id="meta"></span></p>
+        <p class="sr-only" id="live" aria-live="polite"></p>
+      </section>
+      <section class="panel" aria-label="Models">
+        <div class="table-scroll"><table class="models"><thead><tr id="headRow"></tr></thead><tbody id="rows"></tbody></table></div>
+        <button id="showAll" class="btn btn--ghost btn--sm hidden" type="button"></button>
+      </section>
+    </div>
+  </main>
+
+  <div class="bottom-dock" id="bottomDock">
+    <nav class="bottom-nav" aria-label="Primary">
+      <a class="bottom-nav__item" href="/">
+        <span class="bottom-nav__icon-wrap"><span class="material-icons" aria-hidden="true">video_library</span></span>
+        <span class="bottom-nav__label">Media</span>
+      </a>
+      <a class="bottom-nav__item" href="/live">
+        <span class="bottom-nav__icon-wrap"><span class="material-icons" aria-hidden="true">live_tv</span></span>
+        <span class="bottom-nav__label">Live</span>
+      </a>
+      <a class="bottom-nav__item bottom-nav__item--active" aria-current="page" href="/tools/">
+        <span class="bottom-nav__icon-wrap"><span class="material-icons" aria-hidden="true">construction</span></span>
+        <span class="bottom-nav__label">Tools</span>
+      </a>
+    </nav>
+  </div>
+</div>
+
+<script src="/shared/chrome.js"></script>
+<script src="/shared/tools-settings.js"></script>
+<script>
+(function () {
+  "use strict";
+
+  /* Paste your Artificial Analysis key between the quotes. Free keys:
+     https://artificialanalysis.ai/api-key-management-redirect */
+  const AA_API_KEY = "";
+
+  const API = "https://artificialanalysis.ai/api/v2/language/models/free";
+  // The API sends no CORS headers, so every request goes through a proxy.
+  const PROXIES = [
+    "https://bingqilin-cors-proxy.thebingchilling.workers.dev/?url=",
+    "https://thebingchilling-github-io.vercel.app/api/proxy?url=",
+  ];
+  const CACHE_KEY = "bq_ai_models_cache_v1";
+  const PREFS_KEY = "bq_ai_models_prefs";
+  const MAX_AGE = 24 * 60 * 60 * 1000;
+  const TABLE_LIMIT = 25;
+  const METRICS = {
+    task: { short: "Per task", axis: "Cost per task (USD, log scale)" },
+    total: { short: "Full index", axis: "Cost to run the Intelligence Index (USD, log scale)" },
+    input: { short: "Input /1M", axis: "Input price per 1M tokens (USD, log scale)" },
+    output: { short: "Output /1M", axis: "Output price per 1M tokens (USD, log scale)" },
+  };
+
+  const $ = (id) => document.getElementById(id);
+  const read = (key) => { try { return JSON.parse(localStorage.getItem(key)); } catch (e) { return null; } };
+  const write = (key, v) => { try { localStorage.setItem(key, JSON.stringify(v)); } catch (e) {} };
+
+  const prefs = Object.assign({ metric: "task", company: "", since: "0", best: false }, read(PREFS_KEY));
+  if (!METRICS[prefs.metric]) prefs.metric = "task";
+  let store = null;            // { fetchedAt, version, models }
+  let shown = [];              // models passing the filters
+  let frontier = new Set();    // ids on the best-value line
+  let points = [];             // shown models with pixel positions, by cost
+  const selected = new Set();
+  let active = null;           // id under the pointer or keyboard cursor
+  let sort = { key: "intel", dir: -1 };
+  let expanded = false;
+  let loading = false;
+
+  /* ── Formatting ── */
+  const num = (v) => (typeof v === "number" && isFinite(v) ? v : null);
+  function money(v) {
+    if (v == null) return "–";
+    const max = v !== 0 && Math.abs(v) < 0.1 ? 4 : 2;
+    return "$" + v.toLocaleString("en-US", { minimumFractionDigits: v >= 1000 ? 0 : 2, maximumFractionDigits: v >= 1000 ? 0 : max });
+  }
+  const score = (v) => (v == null ? "–" : v.toFixed(1).replace(/\.0$/, ""));
+  const speed = (v) => (v == null ? "–" : Math.round(v) + " tok/s");
+  function day(s) {
+    const d = s ? new Date(s.slice(0, 10) + "T00:00:00") : null;
+    return d && !isNaN(d) ? d.toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }) : "–";
+  }
+
+  /* ── Loading ── */
+  function slim(m) {
+    const cost = m.artificial_analysis_intelligence_index_cost || {};
+    const price = m.pricing || {};
+    const maker = m.model_creator || {};
+    return {
+      id: String(m.id || m.slug),
+      name: String(m.name || m.slug),
+      company: String(maker.name || "Unknown"),
+      color: /^#[0-9a-f]{3,8}$/i.test(maker.color || "") ? maker.color : "#888888",
+      date: m.release_date || "",
+      intel: num((m.evaluations || {}).artificial_analysis_intelligence_index),
+      task: num((cost.cost_per_task || {}).total_cost),
+      total: num(cost.total_cost),
+      input: num(price.price_1m_input_tokens),
+      output: num(price.price_1m_output_tokens),
+      speed: num((m.performance_v3 || {}).mean_output_tokens_per_second),
+    };
+  }
+
+  // Problems the API itself reported: another proxy would get the same answer.
+  function apiError(status) {
+    const msg = {
+      401: "Artificial Analysis rejected the API key.",
+      403: "This API key doesn't have access to the model data.",
+      429: "Today's request limit is used up. Try again tomorrow.",
+    }[status];
+    return msg ? Object.assign(new Error(msg), { final: true }) : new Error("HTTP " + status);
+  }
+
+  async function getPage(page) {
+    for (const proxy of PROXIES) {
+      const ctl = new AbortController();
+      const timer = setTimeout(() => ctl.abort(), 20000);
+      try {
+        const res = await fetch(proxy + encodeURIComponent(API + "?page=" + page), {
+          headers: { "x-api-key": AA_API_KEY }, signal: ctl.signal,
+        });
+        if (!res.ok) throw apiError(res.status);
+        const body = await res.json();
+        if (!Array.isArray(body.data)) throw new Error("Unexpected response");
+        return body;
+      } catch (e) {
+        if (e.final) throw e;
+      } finally { clearTimeout(timer); }
+    }
+    throw new Error("Couldn't reach Artificial Analysis through either proxy. They may need redeploying.");
+  }
+
+  async function load() {
+    if (loading) return;
+    loading = true;
+    $("refresh").disabled = true;
+    if (!store) message("Loading models…", "", true);
+    try {
+      const models = new Map();
+      let version = null;
+      for (let page = 1; page <= 20; page++) {
+        const body = await getPage(page);
+        version = body.intelligence_index_version ?? version;
+        body.data.map(slim).forEach((m) => models.set(m.id, m));
+        if (!body.pagination || !body.pagination.has_more) break;
+      }
+      if (!models.size) throw new Error("Artificial Analysis returned no models.");
+      store = { fetchedAt: Date.now(), version, models: [...models.values()] };
+      write(CACHE_KEY, store);
+      $("staleNote").textContent = "";
+      ready();
+    } catch (e) {
+      if (store) $("staleNote").textContent = "Refresh failed, showing older data. " + e.message;
+      else message("Couldn't load models", e.message, false, true);
+    } finally {
+      loading = false;
+      $("refresh").disabled = false;
+    }
+  }
+
+  function message(title, sub, busy, retry) {
+    const box = document.createElement("div");
+    box.className = "empty-state";
+    const icon = document.createElement("span");
+    icon.className = busy ? "spinner" : "material-icons empty-state__icon";
+    icon.setAttribute("aria-hidden", "true");
+    if (!busy) icon.textContent = "scatter_plot";
+    const h = document.createElement("p");
+    h.className = "empty-state__title"; h.textContent = title;
+    const p = document.createElement("p");
+    p.className = "empty-state__sub"; p.textContent = sub;
+    box.append(icon, h, p);
+    if (retry) {
+      const b = document.createElement("button");
+      b.type = "button"; b.className = "btn btn--ghost"; b.textContent = "Try again";
+      b.addEventListener("click", load);
+      box.append(b);
+    }
+    $("message").replaceChildren(box);
+  }
+
+  function ready() {
+    $("message").replaceChildren();
+    $("content").classList.remove("hidden");
+    const names = [...new Set(store.models.filter((m) => m.intel != null).map((m) => m.company))]
+      .sort((a, b) => a.localeCompare(b));
+    if (!names.includes(prefs.company)) prefs.company = "";
+    $("company").replaceChildren(new Option("All companies", ""), ...names.map((n) => new Option(n, n)));
+    $("company").value = prefs.company;
+    $("meta").textContent = (store.version != null ? ", Intelligence Index v" + store.version : "") +
+      ". Fetched " + new Date(store.fetchedAt).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }) + ".";
+    update();
+  }
+
+  /* ── Filtering ── */
+  // Cheapest first; a model is on the line only if it beats the score of
+  // everything that costs the same or less.
+  function bestValue(models) {
+    const ids = new Set();
+    let top = -Infinity;
+    [...models].sort((a, b) => a[prefs.metric] - b[prefs.metric] || b.intel - a.intel).forEach((m) => {
+      if (m.intel > top) { top = m.intel; ids.add(m.id); }
+    });
+    return ids;
+  }
+
+  function update() {
+    write(PREFS_KEY, prefs);
+    if (!store) return;
+    const words = $("q").value.toLowerCase().split(/\s+/).filter(Boolean);
+    let cutoff = "";
+    if (+prefs.since) {
+      const d = new Date();
+      d.setMonth(d.getMonth() - prefs.since);
+      cutoff = d.toISOString().slice(0, 10);
+    }
+    const match = store.models.filter((m) => {
+      const hay = (m.name + " " + m.company).toLowerCase();
+      return words.every((w) => hay.includes(w)) &&
+        (!prefs.company || m.company === prefs.company) && (!cutoff || m.date >= cutoff);
+    });
+    // A log axis has no zero, so free models can't be placed either.
+    const usable = match.filter((m) => m.intel != null && m[prefs.metric] > 0);
+    frontier = bestValue(usable);
+    shown = prefs.best ? usable.filter((m) => frontier.has(m.id)) : usable;
+    const left = match.length - usable.length;
+    $("omitted").textContent = left ? left + (left === 1 ? " model isn't" : " models aren't") + " shown: no score, or no cost above zero." : "";
+    active = null;
+    render();
+  }
+
+  function render() { drawChart(); drawLegend(); drawTable(); $("clearSel").classList.toggle("hidden", !selected.size); }
+
+  /* ── Chart ── */
+  const NS = "http://www.w3.org/2000/svg";
+  function el(tag, attrs, text) {
+    const n = document.createElementNS(NS, tag);
+    for (const k in attrs) n.setAttribute(k, attrs[k]);
+    if (text != null) n.textContent = text;
+    return n;
+  }
+
+  const svg = el("svg", { tabindex: "0", role: "application", "aria-label": "Scatter chart of intelligence against cost. Use the left and right arrow keys to step through models by cost, Enter to select. The same data is in the table below." });
+  $("chart").prepend(svg);
+  const cursor = el("g", {});
+
+  function logTicks(lo, hi, room) {
+    const make = (steps) => {
+      const out = [];
+      for (let e = Math.floor(lo); e <= Math.ceil(hi); e++) steps.forEach((s) => {
+        const v = s * Math.pow(10, e), l = Math.log10(v);
+        if (l >= lo - 1e-9 && l <= hi + 1e-9) out.push(v);
+      });
+      return out;
+    };
+    const dense = make([1, 2, 5]), mid = make([1, 3]);
+    return dense.length <= room ? dense : mid.length <= room ? mid : make([1]);
+  }
+  const tickMoney = (v) => "$" + (v >= 1000 ? (+(v / 1000).toPrecision(2)) + "k" : +v.toPrecision(2));
+
+  function drawChart() {
+    hideTip();
+    svg.replaceChildren();
+    points = [];
+    const W = $("chart").clientWidth;
+    if (!W) return;
+    const H = Math.round(Math.max(340, Math.min(540, W * 0.6)));
+    const pad = { l: 34, r: 14, t: 26, b: 42 };
+    svg.setAttribute("viewBox", "0 0 " + W + " " + H);
+    svg.setAttribute("height", H);
+    if (!shown.length) {
+      svg.append(el("text", { x: W / 2, y: H / 2, "text-anchor": "middle" }, "No models match these filters."));
+      return;
+    }
+    const xs = shown.map((m) => Math.log10(m[prefs.metric]));
+    const ys = shown.map((m) => m.intel);
+    let x0 = Math.min(...xs), x1 = Math.max(...xs);
+    const xPad = Math.max((x1 - x0) * 0.05, 0.15);
+    x0 -= xPad; x1 += xPad;
+    const spread = Math.max(...ys) - Math.min(...ys);
+    const step = spread > 40 ? 10 : spread > 16 ? 5 : spread > 6 ? 2 : 1;
+    const y0 = Math.floor(Math.min(...ys) / step - 0.2) * step;
+    const y1 = Math.ceil(Math.max(...ys) / step + 0.2) * step;
+    const X = (l) => pad.l + (l - x0) / (x1 - x0) * (W - pad.l - pad.r);
+    const Y = (v) => H - pad.b - (v - y0) / (y1 - y0) * (H - pad.t - pad.b);
+
+    for (let v = y0; v <= y1; v += step) {
+      svg.append(el("line", { class: "grid", x1: pad.l, x2: W - pad.r, y1: Y(v), y2: Y(v) }),
+        el("text", { x: pad.l - 7, y: Y(v) + 4, "text-anchor": "end" }, v));
+    }
+    logTicks(x0, x1, Math.floor((W - pad.l - pad.r) / 48)).forEach((v) => {
+      const x = X(Math.log10(v));
+      svg.append(el("line", { class: "grid", x1: x, x2: x, y1: pad.t, y2: H - pad.b }),
+        el("text", { x, y: H - pad.b + 16, "text-anchor": "middle" }, tickMoney(v)));
+    });
+    svg.append(el("text", { x: 0, y: 11 }, "Intelligence Index"),
+      el("text", { x: (pad.l + W - pad.r) / 2, y: H - 6, "text-anchor": "middle" }, METRICS[prefs.metric].axis));
+
+    points = shown.map((m) => ({ m, x: X(Math.log10(m[prefs.metric])), y: Y(m.intel) }))
+      .sort((a, b) => a.x - b.x || b.m.intel - a.m.intel);
+    const line = points.filter((p) => frontier.has(p.m.id));
+    svg.append(el("polyline", { class: "frontier", points: line.map((p) => p.x + "," + p.y).join(" ") }));
+    const strong = (p) => frontier.has(p.m.id) || selected.has(p.m.id);
+    [...points].sort((a, b) => strong(a) - strong(b)).forEach((p) => {
+      const c = el("circle", { class: "dot" + (strong(p) ? "" : " dot--dim"), cx: p.x, cy: p.y, r: strong(p) ? 6 : 4.5 });
+      c.style.fill = p.m.color;
+      svg.append(c);
+      if (selected.has(p.m.id)) svg.append(el("circle", { class: "halo", cx: p.x, cy: p.y, r: 9 }));
+    });
+    label(points.filter(strong).sort((a, b) => selected.has(b.m.id) - selected.has(a.m.id) || b.m.intel - a.m.intel), W, H, pad);
+    cursor.replaceChildren();
+    svg.append(cursor);
+  }
+
+  // Greedy placement: a label that can't avoid the others is dropped
+  // (hover and the table still name the model).
+  function label(list, W, H, pad) {
+    const placed = list.map((p) => ({ l: p.x - 6, r: p.x + 6, t: p.y - 6, b: p.y + 6 }));
+    list.forEach((p, i) => {
+      const max = W < 500 ? 22 : 34;
+      const text = p.m.name.length > max ? p.m.name.slice(0, max - 1).trimEnd() + "…" : p.m.name;
+      const n = el("text", { class: "dot-label" }, text);
+      svg.append(n);
+      const w = n.getComputedTextLength();
+      const spots = [[p.x - w - 10, p.y - 6], [p.x - w / 2, p.y - 12], [p.x + 10, p.y + 4], [p.x - w - 10, p.y + 4], [p.x + 10, p.y + 16], [p.x - w / 2, p.y + 20]];
+      const spot = spots.find(([x, y]) => {
+        const b = { l: x - 2, r: x + w + 2, t: y - 10, b: y + 3 };
+        return b.l >= pad.l && b.r <= W && b.t >= pad.t - 10 && b.b <= H - pad.b &&
+          placed.every((o, j) => j === i || b.r < o.l || b.l > o.r || b.b < o.t || b.t > o.b);
+      });
+      if (!spot) { n.remove(); return; }
+      n.setAttribute("x", spot[0]); n.setAttribute("y", spot[1]);
+      placed.push({ l: spot[0] - 2, r: spot[0] + w + 2, t: spot[1] - 10, b: spot[1] + 3 });
+    });
+  }
+
+  function details(m) {
+    return [["Intelligence", score(m.intel)], ["Cost per task", money(m.task)], ["Cost to run index", money(m.total)],
+      ["Input /1M tokens", money(m.input)], ["Output /1M tokens", money(m.output)], ["Speed", speed(m.speed)], ["Released", day(m.date)]];
+  }
+
+  function hideTip() { active = null; $("tip").classList.add("hidden"); cursor.replaceChildren(); }
+  function showTip(p) {
+    if (active === p.m.id) return;
+    active = p.m.id;
+    const tip = $("tip");
+    const name = document.createElement("strong");
+    name.textContent = p.m.name;
+    const by = document.createElement("span");
+    by.textContent = p.m.company + (frontier.has(p.m.id) ? " · Best value" : "");
+    const dl = document.createElement("dl");
+    details(p.m).forEach(([k, v]) => {
+      const dt = document.createElement("dt"), dd = document.createElement("dd");
+      dt.textContent = k; dd.textContent = v;
+      dl.append(dt, dd);
+    });
+    tip.replaceChildren(name, by, dl);
+    tip.classList.remove("hidden");
+    const W = $("chart").clientWidth, H = svg.clientHeight;
+    const w = tip.offsetWidth, h = tip.offsetHeight;
+    const x = p.x + 14 + w <= W ? p.x + 14 : p.x - 14 - w >= 0 ? p.x - 14 - w : Math.max(0, Math.min(W - w, p.x - w / 2));
+    const beside = x >= p.x || x + w <= p.x;
+    const y = beside ? Math.max(0, Math.min(H - h, p.y - h / 2)) : p.y - 14 - h >= 0 ? p.y - 14 - h : p.y + 14;
+    tip.style.left = x + "px"; tip.style.top = y + "px";
+    cursor.replaceChildren(el("circle", { class: "halo", cx: p.x, cy: p.y, r: 9 }));
+  }
+
+  function nearest(e) {
+    const box = svg.getBoundingClientRect();
+    const x = e.clientX - box.left, y = e.clientY - box.top;
+    let hit = null, best = 24;
+    points.forEach((p) => { const d = Math.hypot(p.x - x, p.y - y); if (d < best) { best = d; hit = p; } });
+    return hit;
+  }
+  function toggle(id) {
+    if (!selected.delete(id)) selected.add(id);
+    render();
+  }
+  svg.addEventListener("pointermove", (e) => { if (e.pointerType === "touch") return; const p = nearest(e); p ? showTip(p) : hideTip(); });
+  svg.addEventListener("pointerleave", (e) => { if (e.pointerType !== "touch") hideTip(); });
+  svg.addEventListener("blur", hideTip);
+  svg.addEventListener("click", (e) => {
+    const p = nearest(e);
+    if (!p) { hideTip(); return; }
+    toggle(p.m.id);
+    showTip(points.find((o) => o.m.id === p.m.id));
+  });
+  svg.addEventListener("keydown", (e) => {
+    if (!points.length) return;
+    const i = points.findIndex((p) => p.m.id === active);
+    let to = null;
+    if (e.key === "ArrowRight") to = Math.min(points.length - 1, i + 1);
+    else if (e.key === "ArrowLeft") to = i < 0 ? points.length - 1 : Math.max(0, i - 1);
+    else if (e.key === "Home") to = 0;
+    else if (e.key === "End") to = points.length - 1;
+    else if (e.key === "Escape") { hideTip(); return; }
+    else if ((e.key === "Enter" || e.key === " ") && i >= 0) {
+      e.preventDefault();
+      const id = active;
+      toggle(id);
+      showTip(points.find((p) => p.m.id === id));
+      $("live").textContent = points[i].m.name + (selected.has(id) ? " selected" : " deselected");
+      return;
+    } else return;
+    e.preventDefault();
+    showTip(points[to]);
+    const m = points[to].m;
+    $("live").textContent = m.name + ", " + m.company + ". " + details(m).map((d) => d.join(" ")).join(", ");
+  });
+
+  function swatch(color) {
+    const s = document.createElement("i");
+    s.className = "swatch"; s.style.background = color; s.setAttribute("aria-hidden", "true");
+    return s;
+  }
+
+  function drawLegend() {
+    const makers = new Map();
+    shown.forEach((m) => {
+      const c = makers.get(m.company) || { color: m.color, n: 0 };
+      c.n += frontier.has(m.id) ? 1000 : 1;   // companies on the line first
+      makers.set(m.company, c);
+    });
+    const list = [...makers].sort((a, b) => b[1].n - a[1].n);
+    const items = list.slice(0, 8).map(([name, c]) => {
+      const s = document.createElement("span");
+      s.append(swatch(c.color), name);
+      return s;
+    });
+    const key = document.createElement("span"), bar = document.createElement("i");
+    bar.className = "line-key";
+    key.append(bar, "Best value: nothing shown is both smarter and as cheap");
+    if (list.length > 8) {
+      const more = document.createElement("span");
+      more.textContent = "+" + (list.length - 8) + " more in the table";
+      items.push(more);
+    }
+    $("legend").replaceChildren(...(shown.length ? [key, ...items] : []));
+  }
+
+  /* ── Table ── */
+  const COLS = [["name", "Model"], ["company", "Company"], ["intel", "Intelligence"],
+    ...Object.keys(METRICS).map((k) => [k, METRICS[k].short]), ["speed", "Speed"], ["date", "Released"]];
+
+  COLS.forEach(([key, title]) => {
+    const th = document.createElement("th"), b = document.createElement("button");
+    th.scope = "col"; th.dataset.key = key;
+    b.type = "button"; b.dataset.title = title;
+    b.addEventListener("click", () => {
+      const first = key === "intel" || key === "speed" || key === "date" ? -1 : 1;
+      sort = { key, dir: sort.key === key ? -sort.dir : first };
+      drawTable();
+    });
+    th.append(b);
+    $("headRow").append(th);
+  });
+
+  function drawTable() {
+    $("headRow").querySelectorAll("th").forEach((th) => {
+      const on = th.dataset.key === sort.key, b = th.firstChild;
+      if (on) th.setAttribute("aria-sort", sort.dir > 0 ? "ascending" : "descending"); else th.removeAttribute("aria-sort");
+      b.textContent = b.dataset.title + (on ? (sort.dir > 0 ? " ↑" : " ↓") : "");
+    });
+    const k = sort.key;
+    const list = [...shown].sort((a, b) => {
+      const x = a[k], y = b[k], nx = x == null || x === "", ny = y == null || y === "";
+      if (nx || ny) return nx - ny;   // blanks last, whichever way it's sorted
+      return (typeof x === "string" ? x.localeCompare(y) : x - y) * sort.dir || b.intel - a.intel;
+    });
+    $("rows").replaceChildren(...(expanded ? list : list.slice(0, TABLE_LIMIT)).map((m) => {
+      const tr = document.createElement("tr");
+      tr.classList.toggle("selected", selected.has(m.id));
+      const cell = (...kids) => { const td = document.createElement("td"); td.append(...kids); tr.append(td); return td; };
+      const b = document.createElement("button");
+      b.type = "button"; b.textContent = m.name; b.dataset.id = m.id;
+      b.setAttribute("aria-pressed", String(selected.has(m.id)));
+      const first = cell(b);
+      if (frontier.has(m.id)) {
+        const star = document.createElement("span"), sr = document.createElement("span");
+        star.className = "material-icons"; star.textContent = "star"; star.title = "Best value"; star.setAttribute("aria-hidden", "true");
+        sr.className = "sr-only"; sr.textContent = " (best value)";
+        first.append(star, sr);
+      }
+      cell(swatch(m.color), m.company);
+      cell(score(m.intel));
+      Object.keys(METRICS).forEach((key) => cell(money(m[key])));
+      cell(speed(m.speed));
+      cell(day(m.date));
+      return tr;
+    }));
+    $("showAll").classList.toggle("hidden", list.length <= TABLE_LIMIT);
+    $("showAll").textContent = expanded ? "Show fewer" : "Show all " + list.length;
+  }
+
+  $("rows").addEventListener("click", (e) => {
+    const b = e.target.closest("button");
+    if (!b) return;
+    const id = b.dataset.id;
+    toggle(id);
+    const again = [...$("rows").querySelectorAll("button")].find((n) => n.dataset.id === id);
+    if (again) again.focus({ preventScroll: true });
+  });
+  $("showAll").addEventListener("click", () => { expanded = !expanded; drawTable(); });
+
+  /* ── Controls ── */
+  $("metric").value = prefs.metric;
+  $("since").value = prefs.since;
+  if ($("since").selectedIndex < 0) { prefs.since = "0"; $("since").value = "0"; }
+  $("best").setAttribute("aria-pressed", String(!!prefs.best));
+  ["metric", "company", "since"].forEach((id) => $(id).addEventListener("change", () => { prefs[id] = $(id).value; update(); }));
+  $("best").addEventListener("click", () => { prefs.best = !prefs.best; $("best").setAttribute("aria-pressed", String(prefs.best)); update(); });
+  $("q").addEventListener("input", update);
+  $("clearSel").addEventListener("click", () => { selected.clear(); render(); svg.focus({ preventScroll: true }); });
+  $("refresh").addEventListener("click", load);
+  let lastW = 0;
+  new ResizeObserver(() => {
+    const w = $("chart").clientWidth;
+    if (store && w && w !== lastW) { lastW = w; drawChart(); }
+  }).observe($("chart"));
+
+  BQChrome.initRipple(".icon-btn, .btn, .chip, .bottom-nav__item");
+  BQToolsSettings.init();
+
+  const cached = read(CACHE_KEY);
+  if (cached && Array.isArray(cached.models) && cached.models.length) { store = cached; ready(); }
+  if (!AA_API_KEY) {
+    if (!store) message("No API key yet", "Add your Artificial Analysis key to AA_API_KEY in tools/ai-models/index.html.");
+    else $("refresh").classList.add("hidden");
+  } else if (!store || Date.now() - store.fetchedAt > MAX_AGE) load();
+})();
+</script>
+</body>
+</html>
