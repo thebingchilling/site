@@ -84,13 +84,17 @@
 
     .chart { position: relative; flex: 1; min-height: 120px; }
     .chart svg { position: absolute; inset: 0; display: block; width: 100%; height: 100%; touch-action: manipulation; cursor: crosshair; border-radius: var(--shape-s); }
-    .chart svg:focus-visible { outline: 2px solid var(--md-primary); outline-offset: 2px; }
+    /* Keyboard focus shows as the enlarged dot instead of a frame. */
+    .chart svg { outline: none; }
     .chart text { font: 400 11px/1 var(--font, system-ui, sans-serif); font-family: inherit; fill: var(--text-muted); }
     .chart .grid { stroke: var(--md-outline-variant); stroke-width: 1; opacity: 0.55; }
     .line { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
-    .dot { stroke: var(--md-surface-container-low); stroke-width: 1.5; }
-    .chart .halo { fill: none; stroke: var(--text); stroke-width: 2; }
+    .dot { stroke: none; }
+    .node .dot { stroke: rgb(0 0 0 / 0.35); stroke-width: 0.75; }
+    .node { transform-box: fill-box; transform-origin: center; }
+    .node--active { transform: scale(1.35); }
     .chart .level { font-weight: 700; text-anchor: middle; pointer-events: none; }
+    .chart .cost { font-size: 10px; }
     .chart .grid--fine { opacity: 0.25; }
     .faded { opacity: 0.13; }
     .tip {
@@ -604,7 +608,6 @@
 
   const svg = el("svg", { tabindex: "0", role: "application", "aria-label": "Chart of intelligence against cost, one line per model. Left and right arrow keys step through the points by cost. Plus and minus zoom, zero resets." });
   $("chart").prepend(svg);
-  const cursor = el("g", {});
   const PAD = { l: 34, r: 14, t: 24, b: 40 };
   const MAX_ZOOM = 20;
 
@@ -669,7 +672,7 @@
     assignSlots(series.map((s) => s[0]));
   }
 
-  /* ── View: the visible window. x is log10(cost), y is the score. ── */
+  /* ── View: the visible window. x is log2(cost), y is the score. ── */
   let full = null, view = null;
   function fit() {
     view = full = null;
@@ -678,8 +681,12 @@
       const lo = Math.min(...values), hi = Math.max(...values), pad = Math.max((hi - lo) * share, least);
       return [lo - pad, hi + pad];
     };
-    const [x0, x1] = span(shown.map((m) => Math.log10(m[prefs.metric])), 0.04, 0.1);
-    const [y0, y1] = span(shown.map((m) => m.intel), 0.05, 1.5);
+    // Out to whole steps, so both axes begin and end on a gridline.
+    let [x0, x1] = span(shown.map((m) => Math.log2(m[prefs.metric])), 0.01, 0.1);
+    let [y0, y1] = span(shown.map((m) => m.intel), 0.02, 0.5);
+    const step = y1 - y0 > 20 ? 5 : y1 - y0 > 8 ? 2 : 1;
+    [x0, x1] = [Math.floor(x0), Math.ceil(x1)];
+    [y0, y1] = [Math.floor(y0 / step) * step, Math.ceil(y1 / step) * step];
     full = { x0, x1, y0, y1 };
     view = { ...full };
   }
@@ -716,21 +723,15 @@
     for (let i = Math.ceil(lo / step - 1e-9); i * step <= hi + step * 1e-9; i++) out.push(+(i * step).toPrecision(10));
     return out;
   }
-  function decades(lo, hi, steps) {
+  // Costs a fixed multiple apart (doubling, ×4…) are evenly spaced on a log
+  // axis; 1-2-5 steps aren't. Returned as log2 values.
+  function costTicks(lo, hi, room) {
+    const step = [1 / 32, 1 / 16, 1 / 8, 1 / 4, 1 / 2, 1, 2, 3, 4, 6, 8].find((s) => (hi - lo) / s <= room) || 16;
     const out = [];
-    for (let e = Math.floor(lo); e <= Math.ceil(hi); e++) steps.forEach((s) => {
-      const v = s * Math.pow(10, e), l = Math.log10(v);
-      if (l >= lo && l <= hi) out.push(+v.toPrecision(6));
-    });
-    return out;
+    for (let i = Math.ceil(lo / step - 1e-6); i * step <= hi + 1e-6; i++) out.push(i * step);
+    return { step, ticks: out };
   }
-  function logTicks(lo, hi, room) {
-    const dense = decades(lo, hi, [1, 2, 5]), mid = decades(lo, hi, [1, 3]);
-    // Zoomed in close, 1-2-5 leaves the axis almost bare.
-    if (dense.length < 4) return linearTicks(Math.pow(10, lo), Math.pow(10, hi), Math.min(room, 8));
-    return dense.length <= room ? dense : mid.length <= room ? mid : decades(lo, hi, [1]);
-  }
-  const tickMoney = (v) => "$" + (v >= 1000 ? (+(v / 1000).toPrecision(4)) + "k" : +v.toPrecision(4));
+  const tickMoney = (v) => "$" + (v >= 1000 ? +(v / 1000).toPrecision(3) + "k" : +v.toPrecision(v < 0.01 ? 1 : v < 0.1 ? 2 : 3));
 
   function drawChart() {
     hideTip();
@@ -753,15 +754,12 @@
     linearTicks(view.y0, view.y1, Math.max(4, Math.floor(plotH() / 19))).forEach((v) => svg.append(
       el("line", { class: "grid", x1: PAD.l, x2: W - PAD.r, y1: Y(v), y2: Y(v) }),
       el("text", { x: PAD.l - 7, y: Y(v) + 4, "text-anchor": "end" }, v)));
-    // Unlabelled lines at every 1 to 9 between the labelled ones.
-    if (view.x1 - view.x0 > 1) decades(view.x0, view.x1, [1, 2, 3, 4, 5, 6, 7, 8, 9]).forEach((v) => {
-      const x = X(Math.log10(v));
-      svg.append(el("line", { class: "grid grid--fine", x1: x, x2: x, y1: PAD.t, y2: H - PAD.b }));
-    });
-    logTicks(view.x0, view.x1, Math.floor(plotW() / (W < 600 ? 33 : 42))).forEach((v) => {
-      const x = X(Math.log10(v));
-      svg.append(el("line", { class: "grid", x1: x, x2: x, y1: PAD.t, y2: H - PAD.b }),
-        el("text", { x, y: H - PAD.b + 15, "text-anchor": "middle" }, tickMoney(v)));
+    const cost = costTicks(view.x0, view.x1, plotW() / (W < 600 ? 33 : 39));
+    const lineAt = (l, cls) => svg.append(el("line", { class: cls, x1: X(l), x2: X(l), y1: PAD.t, y2: H - PAD.b }));
+    cost.ticks.forEach((l) => {
+      lineAt(l, "grid");
+      if (l + cost.step / 2 <= view.x1) lineAt(l + cost.step / 2, "grid grid--fine");
+      svg.append(el("text", { class: "cost", x: X(l), y: H - PAD.b + 15, "text-anchor": "middle" }, tickMoney(Math.pow(2, l))));
     });
     svg.append(el("text", { x: 0, y: 11 }, "Intelligence Index"),
       el("text", { x: PAD.l + plotW() / 2, y: H - 6, "text-anchor": "middle" }, METRICS[prefs.metric].axis));
@@ -773,7 +771,7 @@
     const small = W < 600, base = W < 260 ? 5.5 : small ? 6.5 : 9;
     // Smaller again if that many dots would fill half the plot.
     const r = Math.min(base, Math.max(3.5, Math.sqrt(plotW() * plotH() * 0.5 / (Math.PI * shown.length))));
-    const lines = series.map(([name, models]) => ({ name, dots: models.map((m) => ({ m, name, x: X(Math.log10(m[prefs.metric])), y: Y(m.intel) })) }));
+    const lines = series.map(([name, models]) => ({ name, dots: models.map((m) => ({ m, name, x: X(Math.log2(m[prefs.metric])), y: Y(m.intel) })) }));
     lines.forEach((s) => {
       const steps = s.dots.filter((p) => !offLine(p.m));
       if (steps.length < 2) return;
@@ -799,8 +797,6 @@
       t.style.fill = inkOn(dot);
       g.append(t);
     });
-    cursor.replaceChildren();
-    svg.append(cursor);
   }
 
   function details(m) {
@@ -808,7 +804,8 @@
       ["Input /1M tokens", money(m.input)], ["Output /1M tokens", money(m.output)], ["Speed", speed(m.speed)], ["Released", day(m.date)]];
   }
 
-  function hideTip() { active = null; $("tip").classList.add("hidden"); cursor.replaceChildren(); }
+  function unmark() { svg.querySelectorAll(".node--active").forEach((n) => n.classList.remove("node--active")); }
+  function hideTip() { active = null; $("tip").classList.add("hidden"); unmark(); }
   function showTip(p) {
     if (active === p.m.id) return;
     active = p.m.id;
@@ -831,8 +828,9 @@
     const beside = x >= px || x + w <= px;
     const y = beside ? Math.max(0, Math.min(H - h, py - h / 2)) : py - 14 - h >= 0 ? py - 14 - h : py + 14;
     tip.style.left = x + "px"; tip.style.top = y + "px";
-    svg.insertBefore(p.node, cursor);   // to the front, if others cover it
-    cursor.replaceChildren(el("circle", { class: "halo", cx: p.x, cy: p.y, r: $("chart").clientWidth < 600 ? 9 : 12 }));
+    unmark();
+    svg.append(p.node);   // to the front, if others cover it
+    p.node.classList.add("node--active");
   }
 
   /* ── Pointer: hover or tap for details, drag to pan, pinch or wheel to zoom ── */
@@ -896,7 +894,9 @@
     // Clicking again on overlapping dots steps through them.
     const pile = reach(e, 14), i = pile.findIndex((p) => p.m.id === active);
     const p = pile.length ? pile[(i + 1) % pile.length] : reach(e, 24)[0];
-    if (p) showTip(p); else hideTip();
+    if (p) { showTip(p); return; }
+    hideTip();
+    setFocus(null);
   });
   svg.addEventListener("dblclick", (e) => move(at(e), at(e), 2));
   svg.addEventListener("blur", hideTip);
@@ -912,7 +912,7 @@
     else if (e.key === "ArrowLeft") to = i < 0 ? points.length - 1 : Math.max(0, i - 1);
     else if (e.key === "Home") to = 0;
     else if (e.key === "End") to = points.length - 1;
-    else if (e.key === "Escape") { hideTip(); return; }
+    else if (e.key === "Escape") { hideTip(); setFocus(null); return; }
     else return;
     e.preventDefault();
     showTip(points[to]);
@@ -923,6 +923,17 @@
   // The model names. Pressing one highlights its line; pressing it again
   // brings the others back.
   let focus = null;
+  function setFocus(name) {
+    if (name === focus) return;
+    focus = name;
+    $("legend").querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.name === focus)));
+    drawChart();
+  }
+  // Pressing anywhere else clears it. The chart decides for itself on click,
+  // so panning or opening a dot keeps the highlight.
+  document.addEventListener("pointerdown", (e) => {
+    if (focus && !e.target.closest(".legend button, .bar, .zoom, .chart, .scrim")) setFocus(null);
+  });
   function drawLegend() {
     if (!series.some(([name]) => name === focus)) focus = null;
     const names = document.createElement("div"), key = document.createElement("p");
@@ -934,11 +945,10 @@
       icon.append(l, marker(name, 11, 6, 4));
       b.type = "button";
       b.setAttribute("aria-pressed", String(name === focus));
+      b.dataset.name = name;
       b.append(icon, name);
       b.addEventListener("click", () => {
-        focus = focus === name ? null : name;
-        [...names.children].forEach((c) => c.setAttribute("aria-pressed", String(c === b && !!focus)));
-        drawChart();
+        setFocus(focus === name ? null : name);
       });
       return b;
     }));
