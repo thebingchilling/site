@@ -46,6 +46,7 @@
     /* The page is exactly one screen: the chart takes whatever height the
        bar, legend and credit line leave, so nothing scrolls. */
     .app-main { display: flex; flex-direction: column; }
+    #content { max-width: none; }
     #message { margin: auto; }
     #message:empty { display: none; }
     .panel {
@@ -82,22 +83,20 @@
     }
     .bar select:focus-visible { outline: 2px solid var(--md-primary); outline-offset: 2px; }
 
-    .chart { position: relative; flex: 1; min-height: 200px; }
+    .chart { position: relative; flex: 1; min-height: 120px; }
     .chart svg { position: absolute; inset: 0; display: block; width: 100%; height: 100%; touch-action: manipulation; cursor: crosshair; border-radius: var(--shape-s); }
     .chart svg:focus-visible { outline: 2px solid var(--md-primary); outline-offset: 2px; }
     .chart text { font: 400 11px/1 var(--font, system-ui, sans-serif); font-family: inherit; fill: var(--text-muted); }
     .chart .grid { stroke: var(--md-outline-variant); stroke-width: 1; opacity: 0.55; }
-    .chart .frontier { fill: none; stroke: var(--md-primary); stroke-width: 2; stroke-linejoin: round; }
-    /* The outline keeps near-black and near-white company colours visible
-       on either theme's surface. */
-    .chart .dot { stroke: var(--md-outline); stroke-width: 1; }
-    .chart .dot--dim { opacity: 0.55; }
+    .line { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+    .dot { stroke: var(--md-surface-container-low); stroke-width: 1.5; }
     .chart .halo { fill: none; stroke: var(--text); stroke-width: 2; }
-    .chart .dot-label {
-      font-weight: 600; fill: var(--text);
+    .chart .name-label, .chart .set-label {
       paint-order: stroke; stroke: var(--md-surface-container-low); stroke-width: 3px; stroke-linejoin: round;
       pointer-events: none;
     }
+    .chart .name-label { font-weight: 600; font-size: 12px; fill: var(--text); }
+    .chart .set-label { font-size: 10px; }
     .tip {
       position: absolute;
       z-index: 2;
@@ -117,12 +116,56 @@
     .tip dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
     .legend { display: flex; flex-wrap: wrap; gap: 0.35rem 0.9rem; margin-top: 0.6rem; font: var(--type-body-small); color: var(--text-muted); }
     .legend span { display: inline-flex; align-items: center; gap: 0.35rem; }
-    .swatch { flex-shrink: 0; display: inline-block; width: 10px; height: 10px; border-radius: 50%; border: 1px solid var(--md-outline); }
-    .legend .line-key { width: 18px; height: 2px; background: var(--md-primary); }
+    .legend svg { flex-shrink: 0; overflow: visible; }
+    .foot { display: flex; align-items: flex-start; gap: 0.5rem; margin-top: 0.4rem; }
+    .foot .legend { flex: 1; min-width: 0; margin-top: 0.6rem; }
+    .zoom { flex-shrink: 0; display: flex; }
+    .zoom .icon-btn:disabled { opacity: var(--disabled-content); cursor: default; }
     .note { margin: 0.6rem 0 0; font: var(--type-body-small); color: var(--text-muted); }
     .note a { color: var(--primary-dark); }
     .note--error { color: var(--md-error); }
     .note:empty { display: none; }
+
+    /* The chart is always wider than it is tall. On an upright screen that
+       means a smaller landscape chart, not a tall one. */
+    @media (orientation: portrait) {
+      .panel { flex: none; }
+      .chart { flex: 0 0 auto; min-height: 0; aspect-ratio: 3 / 2; }
+    }
+    @media (max-width: 480px) {
+      .foot { flex-direction: column-reverse; gap: 0; }
+      .zoom { align-self: flex-end; }
+      .foot .legend { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.2rem 0.6rem; width: 100%; margin-top: 0; }
+      .chart .name-label { font-size: 10px; }
+    }
+
+    @media (orientation: portrait) and (max-height: 620px) {
+      .foot .legend { display: none; }
+    }
+    /* A phone on its side has no height to spare: the names are on the
+       chart, and pinching does the zooming. */
+    @media (orientation: landscape) and (max-height: 480px) {
+      .foot { display: none; }
+      .panel { padding-block: 0.5rem; }
+      .bar { margin-bottom: 0.3rem; }
+      .note { margin-top: 0.3rem; }
+    }
+
+    /* Model colours, light and dark steps of the same eight hues. */
+    :root {
+      --c1: #257de0; --c2: #f47230; --c3: #00b894; --c4: #f2a600;
+      --c5: #ee7fac; --c6: #008a17; --c7: #6a4ce2; --c8: #ec4647;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme="light"]) {
+        --c1: #338ced; --c2: #e76624; --c3: #00a888; --c4: #d28e05;
+        --c5: #e24d8b; --c6: #0aac23; --c7: #9887ef; --c8: #eb6263;
+      }
+    }
+    :root[data-theme="dark"] {
+      --c1: #338ced; --c2: #e76624; --c3: #00a888; --c4: #d28e05;
+      --c5: #e24d8b; --c6: #0aac23; --c7: #9887ef; --c8: #eb6263;
+    }
 
     /* ── Model picker ── */
     #picker .sheet { height: min(82vh, 640px); }
@@ -170,7 +213,14 @@
         <button id="refresh" class="icon-btn" type="button" aria-label="Refresh data" title="Refresh data"><span class="material-icons" aria-hidden="true">refresh</span></button>
       </div>
       <div class="chart" id="chart"><div class="tip hidden" id="tip"></div></div>
-      <div class="legend" id="legend"></div>
+      <div class="foot">
+        <div class="legend" id="legend"></div>
+        <div class="zoom" role="group" aria-label="Zoom">
+          <button id="zoomOut" class="icon-btn" type="button" aria-label="Zoom out" title="Zoom out" disabled><span class="material-icons" aria-hidden="true">zoom_out</span></button>
+          <button id="zoomIn" class="icon-btn" type="button" aria-label="Zoom in" title="Zoom in"><span class="material-icons" aria-hidden="true">zoom_in</span></button>
+          <button id="zoomReset" class="icon-btn" type="button" aria-label="Show everything" title="Show everything" disabled><span class="material-icons" aria-hidden="true">zoom_out_map</span></button>
+        </div>
+      </div>
       <p class="note" id="omitted"></p>
       <p class="note note--error" id="staleNote" role="status"></p>
       <p class="note">Data: <a href="https://artificialanalysis.ai/" target="_blank" rel="noopener">Artificial Analysis</a><span id="meta"></span></p>
@@ -258,7 +308,6 @@
   };
   let store = null;            // { fetchedAt, version, models }
   let shown = [];              // picked models that can be plotted
-  let frontier = new Set();    // ids on the best-value line
   let points = [];             // shown models with pixel positions, by cost
   let active = null;           // id under the pointer or keyboard cursor
   let loading = false;
@@ -286,7 +335,6 @@
       id: String(m.id || m.slug),
       name: String(m.name || m.slug),
       company: String(maker.name || "Unknown"),
-      color: /^#[0-9a-f]{3,8}$/i.test(maker.color || "") ? maker.color : "#888888",
       date: m.release_date || "",
       intel: num((m.evaluations || {}).artificial_analysis_intelligence_index),
       task: num((cost.cost_per_task || {}).total_cost),
@@ -383,18 +431,6 @@
     update();
   }
 
-  /* ── Best value ── */
-  // Cheapest first; a model is on the line only if it beats the score of
-  // everything that costs the same or less.
-  function bestValue(models) {
-    const ids = new Set();
-    let top = -Infinity;
-    [...models].sort((a, b) => a[prefs.metric] - b[prefs.metric] || b.intel - a.intel).forEach((m) => {
-      if (m.intel > top) { top = m.intel; ids.add(m.id); }
-    });
-    return ids;
-  }
-
   /* ── Grouping: company › family › variant ──
      "Claude Opus 5.6 (High, Default Fallback)" is the High variant of the
      family "Claude Opus 5.6", which is one version of the line "Claude Opus". */
@@ -414,7 +450,8 @@
     DEFAULT_COMPANIES.forEach((name) => {
       groupBy(pickable().filter((m) => m.company === name), line).forEach((models) => {
         const families = [...groupBy(models, family).values()].sort((a, b) => newest(b).localeCompare(newest(a)));
-        ids.push(...families[0].map((m) => m.id));
+        const steps = families[0].filter((m) => !offLine(m));
+        ids.push(...(steps.length ? steps : families[0]).map((m) => m.id));
       });
     });
     return ids;
@@ -442,7 +479,7 @@
   }
 
   let boxes = [];   // { box, ids } for every row, whatever its level
-  function pickRow(level, text, models, color) {
+  function pickRow(level, text, models) {
     const row = document.createElement("div"), label = document.createElement("label");
     const box = document.createElement("input"), name = document.createElement("span");
     const ids = models.map((m) => m.id);
@@ -451,7 +488,6 @@
     box.addEventListener("change", () => tick(ids, box.checked));
     name.className = "pick-row__name"; name.textContent = text;
     label.append(box);
-    if (color) label.append(swatch(color));
     label.append(name);
     row.append(label);
     boxes.push({ box, ids });
@@ -485,7 +521,7 @@
     const rows = [...groupBy(list, (m) => m.company)]
       .sort((a, b) => rank(a[0]) - rank(b[0]) || a[0].localeCompare(b[0]))
       .map(([company, models]) => {
-        const head = pickRow("company", company, models, models[0].color);
+        const head = pickRow("company", company, models);
         const top = (v) => Math.max(...v.map((m) => m.intel));
         const kids = [...groupBy(models, family)]
           .sort((a, b) => newest(b[1]).localeCompare(newest(a[1])) || top(b[1]) - top(a[1]))
@@ -521,7 +557,8 @@
     const wanted = store.models.filter((m) => picked.has(m.id));
     // A log axis has no zero, so free models can't be placed.
     shown = wanted.filter((m) => m[prefs.metric] > 0);
-    frontier = bestValue(shown);
+    buildSeries();
+    fit();
     const left = wanted.length - shown.length;
     $("omitted").textContent = left ? left + (left === 1 ? " picked model has" : " picked models have") + " no cost above zero to plot." : "";
     drawLegend();   // first: its height decides the chart's
@@ -537,99 +574,193 @@
     return n;
   }
 
-  const svg = el("svg", { tabindex: "0", role: "application", "aria-label": "Scatter chart of intelligence against cost. Use the left and right arrow keys to step through models by cost." });
+  const svg = el("svg", { tabindex: "0", role: "application", "aria-label": "Chart of intelligence against cost, one line per model. Left and right arrow keys step through the points by cost. Plus and minus zoom, zero resets." });
   $("chart").prepend(svg);
   const cursor = el("g", {});
+  const PAD = { l: 34, r: 14, t: 24, b: 40 };
+  const MAX_ZOOM = 20;
 
+  /* One colour per model (family), kept for as long as the page is open so
+     changing the picks never repaints the ones that stay. Eight hues; after
+     those, the same hues in another shade with another marker shape. */
+  const slots = new Map();
+  function assignSlots(names) {
+    [...slots.keys()].forEach((n) => { if (!names.includes(n)) slots.delete(n); });
+    const used = new Set(slots.values());
+    names.forEach((n) => {
+      if (slots.has(n)) return;
+      let i = 0;
+      while (used.has(i)) i++;
+      slots.set(n, i); used.add(i);
+    });
+  }
+  function colorOf(name) {
+    const i = slots.get(name), hue = "var(--c" + (i % 8 + 1) + ")", shade = Math.floor(i / 8) % 3;
+    return shade ? "color-mix(in oklab, " + hue + " 58%, var(" + (shade === 1 ? "--text" : "--md-surface") + "))" : hue;
+  }
+  function marker(name, x, y, r) {
+    const shape = Math.floor(slots.get(name) / 8) % 4, k = r * 1.25;
+    const n = shape === 0 ? el("circle", { cx: x, cy: y, r })
+      : shape === 1 ? el("rect", { x: x - r * 0.9, y: y - r * 0.9, width: r * 1.8, height: r * 1.8 })
+      : el("path", { d: shape === 2 ? `M${x} ${y - k}L${x + k} ${y}L${x} ${y + k}L${x - k} ${y}Z` : `M${x} ${y - k}L${x + k} ${y + r}L${x - k} ${y + r}Z` });
+    n.setAttribute("class", "dot");
+    n.style.fill = colorOf(name);
+    return n;
+  }
+
+  const EFFORT = ["non-reasoning", "minimal", "low", "medium", "high", "xhigh", "max"];
+  // Not a step on the Low to Max scale, so it's a dot off the line.
+  const offLine = (m) => variant(m).toLowerCase() === "non-reasoning";
+  const effort = (m) => EFFORT.indexOf(variant(m).toLowerCase());
+  let series = [];       // [family, models in effort order]
+  function buildSeries() {
+    series = [...groupBy(shown, family)].sort((a, b) =>
+      newest(b[1]).localeCompare(newest(a[1])) || a[0].localeCompare(b[0]));
+    series.forEach(([, models]) => models.sort((a, b) =>
+      effort(a) - effort(b) || a[prefs.metric] - b[prefs.metric] || a.intel - b.intel));
+    assignSlots(series.map((s) => s[0]));
+  }
+
+  /* ── View: the visible window. x is log10(cost), y is the score. ── */
+  let full = null, view = null;
+  function fit() {
+    view = full = null;
+    if (!shown.length) return;
+    const span = (values, share, least) => {
+      const lo = Math.min(...values), hi = Math.max(...values), pad = Math.max((hi - lo) * share, least);
+      return [lo - pad, hi + pad];
+    };
+    const [x0, x1] = span(shown.map((m) => Math.log10(m[prefs.metric])), 0.06, 0.12);
+    const [y0, y1] = span(shown.map((m) => m.intel), 0.08, 1.5);
+    full = { x0, x1, y0, y1 };
+    view = { ...full };
+  }
+  const zoomed = () => !!view && (full.x1 - full.x0) / (view.x1 - view.x0) > 1.001;
+  const plotW = () => $("chart").clientWidth - PAD.l - PAD.r;
+  const plotH = () => $("chart").clientHeight - PAD.t - PAD.b;
+
+  // Scale by k, moving whatever was under `from` to `to`.
+  function move(from, to, k) {
+    if (!view) return;
+    const fx = full.x1 - full.x0, fy = full.y1 - full.y0;
+    const now = fx / (view.x1 - view.x0), z = Math.min(MAX_ZOOM, Math.max(1, now * k));
+    const w = fx / z, h = fy / z, W = plotW(), H = plotH();
+    const dx = view.x0 + (from.x - PAD.l) / W * (view.x1 - view.x0);
+    const dy = view.y1 - (from.y - PAD.t) / H * (view.y1 - view.y0);
+    const x0 = Math.min(full.x1 - w, Math.max(full.x0, dx - (to.x - PAD.l) / W * w));
+    const y1 = Math.max(full.y0 + h, Math.min(full.y1, dy + (to.y - PAD.t) / H * h));
+    view = { x0, x1: x0 + w, y0: y1 - h, y1 };
+    redraw();
+  }
+  function zoomBy(k) {
+    const c = { x: PAD.l + plotW() / 2, y: PAD.t + plotH() / 2 };
+    move(c, c, k);
+  }
+  function reset() { if (full) { view = { ...full }; redraw(); } }
+  let frame = 0;
+  function redraw() { if (!frame) frame = requestAnimationFrame(() => { frame = 0; drawChart(); }); }
+
+  /* ── Ticks ── */
+  function linearTicks(lo, hi, room) {
+    const raw = (hi - lo) / Math.max(1, room), mag = Math.pow(10, Math.floor(Math.log10(raw)));
+    const step = [1, 2, 5, 10].find((s) => s * mag >= raw) * mag;
+    const out = [];
+    for (let i = Math.ceil(lo / step - 1e-9); i * step <= hi + step * 1e-9; i++) out.push(+(i * step).toPrecision(10));
+    return out;
+  }
   function logTicks(lo, hi, room) {
     const make = (steps) => {
       const out = [];
       for (let e = Math.floor(lo); e <= Math.ceil(hi); e++) steps.forEach((s) => {
         const v = s * Math.pow(10, e), l = Math.log10(v);
-        if (l >= lo - 1e-9 && l <= hi + 1e-9) out.push(v);
+        if (l >= lo && l <= hi) out.push(+v.toPrecision(6));
       });
       return out;
     };
     const dense = make([1, 2, 5]), mid = make([1, 3]);
+    // Zoomed in close, 1-2-5 leaves the axis almost bare.
+    if (dense.length < 3) return linearTicks(Math.pow(10, lo), Math.pow(10, hi), Math.min(room, 6));
     return dense.length <= room ? dense : mid.length <= room ? mid : make([1]);
   }
-  const tickMoney = (v) => "$" + (v >= 1000 ? (+(v / 1000).toPrecision(2)) + "k" : +v.toPrecision(2));
+  const tickMoney = (v) => "$" + (v >= 1000 ? (+(v / 1000).toPrecision(4)) + "k" : +v.toPrecision(4));
 
   function drawChart() {
     hideTip();
     svg.replaceChildren();
     points = [];
-    const W = $("chart").clientWidth;
-    if (!W) return;
-    const H = $("chart").clientHeight;
-    const pad = { l: 34, r: 14, t: 26, b: 42 };
+    const W = $("chart").clientWidth, H = $("chart").clientHeight;
+    if (!W || !H) return;
     svg.setAttribute("viewBox", "0 0 " + W + " " + H);
-    if (!shown.length) {
+    const isZoomed = zoomed();
+    svg.style.touchAction = isZoomed ? "none" : "pan-y";
+    svg.style.cursor = isZoomed ? "grab" : "";
+    $("zoomOut").disabled = $("zoomReset").disabled = !isZoomed;
+    $("zoomIn").disabled = !view || (full.x1 - full.x0) / (view.x1 - view.x0) > MAX_ZOOM * 0.999;
+    if (!view) {
       svg.append(el("text", { x: W / 2, y: H / 2, "text-anchor": "middle" }, pickedIds().size ? "None of the picked models have a cost to plot." : "No models picked."));
       return;
     }
-    const xs = shown.map((m) => Math.log10(m[prefs.metric]));
-    const ys = shown.map((m) => m.intel);
-    let x0 = Math.min(...xs), x1 = Math.max(...xs);
-    const xPad = Math.max((x1 - x0) * 0.05, 0.15);
-    x0 -= xPad; x1 += xPad;
-    const spread = Math.max(...ys) - Math.min(...ys);
-    const step = spread > 40 ? 10 : spread > 16 ? 5 : spread > 6 ? 2 : 1;
-    const y0 = Math.floor(Math.min(...ys) / step - 0.2) * step;
-    const y1 = Math.ceil(Math.max(...ys) / step + 0.2) * step;
-    const X = (l) => pad.l + (l - x0) / (x1 - x0) * (W - pad.l - pad.r);
-    const Y = (v) => H - pad.b - (v - y0) / (y1 - y0) * (H - pad.t - pad.b);
-
-    for (let v = y0; v <= y1; v += step) {
-      svg.append(el("line", { class: "grid", x1: pad.l, x2: W - pad.r, y1: Y(v), y2: Y(v) }),
-        el("text", { x: pad.l - 7, y: Y(v) + 4, "text-anchor": "end" }, v));
-    }
-    logTicks(x0, x1, Math.floor((W - pad.l - pad.r) / 48)).forEach((v) => {
+    const X = (l) => PAD.l + (l - view.x0) / (view.x1 - view.x0) * plotW();
+    const Y = (v) => PAD.t + (view.y1 - v) / (view.y1 - view.y0) * plotH();
+    linearTicks(view.y0, view.y1, Math.max(4, Math.floor(plotH() / 45))).forEach((v) => svg.append(
+      el("line", { class: "grid", x1: PAD.l, x2: W - PAD.r, y1: Y(v), y2: Y(v) }),
+      el("text", { x: PAD.l - 7, y: Y(v) + 4, "text-anchor": "end" }, v)));
+    logTicks(view.x0, view.x1, Math.floor(plotW() / 48)).forEach((v) => {
       const x = X(Math.log10(v));
-      svg.append(el("line", { class: "grid", x1: x, x2: x, y1: pad.t, y2: H - pad.b }),
-        el("text", { x, y: H - pad.b + 16, "text-anchor": "middle" }, tickMoney(v)));
+      svg.append(el("line", { class: "grid", x1: x, x2: x, y1: PAD.t, y2: H - PAD.b }),
+        el("text", { x, y: H - PAD.b + 15, "text-anchor": "middle" }, tickMoney(v)));
     });
     svg.append(el("text", { x: 0, y: 11 }, "Intelligence Index"),
-      el("text", { x: (pad.l + W - pad.r) / 2, y: H - 6, "text-anchor": "middle" }, METRICS[prefs.metric].axis));
+      el("text", { x: PAD.l + plotW() / 2, y: H - 6, "text-anchor": "middle" }, METRICS[prefs.metric].axis));
 
-    points = shown.map((m) => ({ m, x: X(Math.log10(m[prefs.metric])), y: Y(m.intel) }))
-      .sort((a, b) => a.x - b.x || b.m.intel - a.m.intel);
-    const best = points.filter((p) => frontier.has(p.m.id));
-    svg.append(el("polyline", { class: "frontier", points: best.map((p) => p.x + "," + p.y).join(" ") }));
-    const strong = (p) => frontier.has(p.m.id);
-    [...points].sort((a, b) => strong(a) - strong(b)).forEach((p) => {
-      const c = el("circle", { class: "dot" + (strong(p) ? "" : " dot--dim"), cx: p.x, cy: p.y, r: strong(p) ? 6 : 4.5 });
-      c.style.fill = p.m.color;
-      svg.append(c);
+    const clip = el("clipPath", { id: "plot" });
+    clip.append(el("rect", { x: PAD.l, y: PAD.t - 8, width: plotW() + PAD.r, height: plotH() + 8 }));
+    const plot = el("g", { "clip-path": "url(#plot)" });
+    svg.append(clip, plot);
+    const small = W < 600, r = small ? 4 : 5.5;
+    const lines = series.map(([name, models]) => ({ name, dots: models.map((m) => ({ m, name, x: X(Math.log10(m[prefs.metric])), y: Y(m.intel) })) }));
+    lines.forEach((s) => {
+      const steps = s.dots.filter((p) => !offLine(p.m));
+      if (steps.length < 2) return;
+      const n = el("polyline", { class: "line", points: steps.map((p) => p.x + "," + p.y).join(" ") });
+      n.style.stroke = colorOf(s.name);
+      plot.append(n);
     });
-    // The line's models get first go at the space, then the rest if few.
-    label(points.filter((p) => strong(p) || points.length <= 60).sort((a, b) => strong(b) - strong(a) || b.m.intel - a.m.intel), points, W, H, pad);
+    lines.forEach((s) => s.dots.forEach((p) => plot.append(marker(s.name, p.x, p.y, r))));
+    const inView = (p) => p.x >= PAD.l - 1 && p.x <= W - PAD.r + 1 && p.y >= PAD.t - 1 && p.y <= H - PAD.b + 1;
+    lines.forEach((s) => { s.dots = s.dots.filter(inView); points.push(...s.dots); });
+    points.sort((a, b) => a.x - b.x || b.m.intel - a.m.intel);
+    drawLabels(lines, W, H, !small || isZoomed);
     cursor.replaceChildren();
     svg.append(cursor);
   }
 
-  // Greedy placement: a label that can't avoid the others is dropped
-  // (hover still names the model).
-  function label(list, dots, W, H, pad) {
-    const placed = dots.map((p) => ({ l: p.x - 6, r: p.x + 6, t: p.y - 6, b: p.y + 6 }));
-    list.forEach((p) => {
-      const i = dots.indexOf(p);
-      const max = W < 500 ? 22 : 34;
-      const full = shortName(p.m);
-      const text = full.length > max ? full.slice(0, max - 1).trimEnd() + "…" : full;
-      const n = el("text", { class: "dot-label" }, text);
+  // Greedy placement: model names first, then the settings (Low, High…)
+  // where there's room. A label that can't avoid the rest is dropped.
+  const widths = new Map();
+  function drawLabels(lines, W, H, settings) {
+    const placed = points.map((p) => ({ p, l: p.x - 5, r: p.x + 5, t: p.y - 5, b: p.y + 5 }));
+    function place(text, cls, p) {
+      const n = el("text", { class: cls }, text), key = cls + text;
       svg.append(n);
-      const w = n.getComputedTextLength();
-      const spots = [[p.x - w - 10, p.y - 6], [p.x - w / 2, p.y - 12], [p.x + 10, p.y + 4], [p.x - w - 10, p.y + 4], [p.x + 10, p.y + 16], [p.x - w / 2, p.y + 20]];
-      const spot = spots.find(([x, y]) => {
+      if (!widths.has(key)) widths.set(key, n.getComputedTextLength());
+      const w = widths.get(key);
+      const spot = [[p.x + 9, p.y + 4], [p.x - w - 9, p.y + 4], [p.x - w / 2, p.y - 10], [p.x - w / 2, p.y + 18], [p.x - w - 8, p.y - 7], [p.x + 8, p.y + 15]].find(([x, y]) => {
         const b = { l: x - 2, r: x + w + 2, t: y - 10, b: y + 3 };
-        return b.l >= pad.l && b.r <= W && b.t >= pad.t - 10 && b.b <= H - pad.b &&
-          placed.every((o, j) => j === i || b.r < o.l || b.l > o.r || b.b < o.t || b.t > o.b);
+        return b.l >= PAD.l && b.r <= W && b.t >= PAD.t - 10 && b.b <= H - PAD.b &&
+          placed.every((o) => o.p === p || b.r < o.l || b.l > o.r || b.b < o.t || b.t > o.b);
       });
-      if (!spot) { n.remove(); return; }
+      if (!spot) { n.remove(); return false; }
       n.setAttribute("x", spot[0]); n.setAttribute("y", spot[1]);
       placed.push({ l: spot[0] - 2, r: spot[0] + w + 2, t: spot[1] - 10, b: spot[1] + 3 });
+      return true;
+    }
+    const named = new Set();
+    lines.forEach((s) => {
+      const p = [...s.dots].sort((a, b) => b.m.intel - a.m.intel).find((d) => place(s.name, "name-label", d));
+      if (p) named.add(p);
     });
+    if (settings) points.forEach((p) => { if (!named.has(p) && variant(p.m)) place(variant(p.m), "set-label", p); });
   }
 
   function details(m) {
@@ -643,9 +774,9 @@
     active = p.m.id;
     const tip = $("tip");
     const name = document.createElement("strong");
-    name.textContent = p.m.name;
+    name.textContent = shortName(p.m);
     const by = document.createElement("span");
-    by.textContent = p.m.company + (frontier.has(p.m.id) ? " · Best value" : "");
+    by.textContent = p.m.company;
     const dl = document.createElement("dl");
     details(p.m).forEach(([k, v]) => {
       const dt = document.createElement("dt"), dd = document.createElement("dd");
@@ -654,7 +785,7 @@
     });
     tip.replaceChildren(name, by, dl);
     tip.classList.remove("hidden");
-    const W = $("chart").clientWidth, H = svg.clientHeight;
+    const W = $("chart").clientWidth, H = $("chart").clientHeight;
     const w = tip.offsetWidth, h = tip.offsetHeight;
     const x = p.x + 14 + w <= W ? p.x + 14 : p.x - 14 - w >= 0 ? p.x - 14 - w : Math.max(0, Math.min(W - w, p.x - w / 2));
     const beside = x >= p.x || x + w <= p.x;
@@ -663,22 +794,71 @@
     cursor.replaceChildren(el("circle", { class: "halo", cx: p.x, cy: p.y, r: 9 }));
   }
 
-  function nearest(e) {
+  /* ── Pointer: hover or tap for details, drag to pan, pinch or wheel to zoom ── */
+  function at(e) {
     const box = svg.getBoundingClientRect();
-    const x = e.clientX - box.left, y = e.clientY - box.top;
+    return { x: e.clientX - box.left, y: e.clientY - box.top };
+  }
+  function nearest(e) {
+    const c = at(e);
     let hit = null, best = 24;
-    points.forEach((p) => { const d = Math.hypot(p.x - x, p.y - y); if (d < best) { best = d; hit = p; } });
+    points.forEach((p) => { const d = Math.hypot(p.x - c.x, p.y - c.y); if (d < best) { best = d; hit = p; } });
     return hit;
   }
-  svg.addEventListener("pointermove", (e) => { if (e.pointerType === "touch") return; const p = nearest(e); p ? showTip(p) : hideTip(); });
-  svg.addEventListener("pointerleave", (e) => { if (e.pointerType !== "touch") hideTip(); });
-  svg.addEventListener("blur", hideTip);
-  svg.addEventListener("click", (e) => {
-    const p = nearest(e);
-    if (!p) { hideTip(); return; }
-    showTip(p);
+  const down = new Map();   // pointers currently pressed
+  let start = null, dragged = false;
+  const spread = () => {
+    const [a, b] = [...down.values()];
+    return b ? { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, d: Math.max(20, Math.hypot(a.x - b.x, a.y - b.y)) } : { ...a, d: 0 };
+  };
+  svg.addEventListener("pointerdown", (e) => {
+    if (e.button) return;
+    if (!down.size) { start = at(e); dragged = false; }
+    down.set(e.pointerId, at(e));
+    if (down.size > 1) dragged = true;
   });
+  svg.addEventListener("pointermove", (e) => {
+    if (!down.has(e.pointerId)) {
+      if (e.pointerType === "touch") return;
+      const p = nearest(e);
+      if (p) showTip(p); else hideTip();
+      return;
+    }
+    if (down.size > 2) return;
+    const before = spread(), here = at(e);
+    if (!dragged) {
+      if (Math.hypot(here.x - start.x, here.y - start.y) < 5) return;
+      dragged = true;
+    }
+    // Captured only once it's a drag, so a plain click still lands normally.
+    try { svg.setPointerCapture(e.pointerId); } catch (err) {}
+    down.set(e.pointerId, here);
+    const after = spread();
+    if (down.size === 2) move(before, after, after.d / before.d);
+    else if (zoomed()) move(before, after, 1);
+  });
+  ["pointerup", "pointercancel"].forEach((t) => window.addEventListener(t, (e) => down.delete(e.pointerId)));
+  svg.addEventListener("pointerleave", (e) => { if (e.pointerType !== "touch") hideTip(); });
+  // iOS Safari ignores touch-action for pinches that start on the page.
+  svg.addEventListener("touchmove", (e) => { if (e.touches.length > 1 && e.cancelable) e.preventDefault(); }, { passive: false });
+  svg.addEventListener("wheel", (e) => {
+    if (!view) return;
+    e.preventDefault();
+    const px = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 400 : 1);
+    move(at(e), at(e), Math.exp(-Math.max(-150, Math.min(150, px)) * (e.ctrlKey ? 0.01 : 0.002)));
+  }, { passive: false });
+  svg.addEventListener("click", (e) => {
+    if (dragged) return;
+    const p = nearest(e);
+    if (p) showTip(p); else hideTip();
+  });
+  svg.addEventListener("dblclick", (e) => move(at(e), at(e), 2));
+  svg.addEventListener("blur", hideTip);
   svg.addEventListener("keydown", (e) => {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.key === "+" || e.key === "=") { e.preventDefault(); zoomBy(1.5); return; }
+    if (e.key === "-") { e.preventDefault(); zoomBy(1 / 1.5); return; }
+    if (e.key === "0") { e.preventDefault(); reset(); return; }
     if (!points.length) return;
     const i = points.findIndex((p) => p.m.id === active);
     let to = null;
@@ -691,43 +871,35 @@
     e.preventDefault();
     showTip(points[to]);
     const m = points[to].m;
-    $("live").textContent = m.name + ", " + m.company + ". " + details(m).map((d) => d.join(" ")).join(", ");
+    $("live").textContent = shortName(m) + ", " + m.company + ". " + details(m).map((d) => d.join(" ")).join(", ");
   });
 
-  function swatch(color) {
-    const s = document.createElement("i");
-    s.className = "swatch"; s.style.background = color; s.setAttribute("aria-hidden", "true");
-    return s;
-  }
-
   function drawLegend() {
-    const makers = new Map();
-    shown.forEach((m) => {
-      const c = makers.get(m.company) || { color: m.color, n: 0 };
-      c.n += frontier.has(m.id) ? 1000 : 1;   // companies on the line first
-      makers.set(m.company, c);
-    });
-    const list = [...makers].sort((a, b) => b[1].n - a[1].n);
-    const items = list.slice(0, 8).map(([name, c]) => {
-      const s = document.createElement("span");
-      s.append(swatch(c.color), name);
+    const items = series.slice(0, 12).map(([name]) => {
+      const s = document.createElement("span"), key = el("svg", { width: 22, height: 12, "aria-hidden": "true" });
+      const l = el("line", { class: "line", x1: 0, x2: 22, y1: 6, y2: 6 });
+      l.style.stroke = colorOf(name);
+      key.append(l, marker(name, 11, 6, 4));
+      s.append(key, name);
       return s;
     });
-    const key = document.createElement("span"), bar = document.createElement("i");
-    bar.className = "line-key";
-    key.append(bar, "Best value");
-    if (list.length > 8) {
+    if (series.length > 12) {
       const more = document.createElement("span");
-      more.textContent = "+" + (list.length - 8) + " more";
+      more.textContent = "+" + (series.length - 12) + " more";
       items.push(more);
     }
-    $("legend").replaceChildren(...(shown.length ? [key, ...items] : []));
+    $("legend").replaceChildren(...items);
   }
 
   /* ── Controls ── */
   $("metric").value = prefs.metric;
   $("metric").addEventListener("change", () => { prefs.metric = $("metric").value; update(); });
   $("refresh").addEventListener("click", load);
+  $("zoomIn").addEventListener("click", () => zoomBy(1.6));
+  $("zoomOut").addEventListener("click", () => zoomBy(1 / 1.6));
+  $("zoomReset").addEventListener("click", reset);
+  // Label widths measured before the page font arrived are wrong.
+  if (document.fonts) document.fonts.ready.then(() => { widths.clear(); if (store) redraw(); });
   let size = "";
   new ResizeObserver(() => {
     const now = $("chart").clientWidth + "x" + $("chart").clientHeight;
