@@ -90,14 +90,11 @@
     .line { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
     .dot { stroke: var(--md-surface-container-low); stroke-width: 1.5; }
     .chart .halo { fill: none; stroke: var(--text); stroke-width: 2; }
-    .chart .name-label {
-      paint-order: stroke; stroke: var(--md-surface-container-low); stroke-width: 3px; stroke-linejoin: round;
-      pointer-events: none;
-    }
-    .chart .name-label { font-weight: 600; font-size: 12px; fill: var(--text); }
     .chart .level { font-weight: 700; text-anchor: middle; pointer-events: none; }
     .chart .grid--fine { opacity: 0.25; }
-    .levels { flex-basis: 100%; grid-column: 1 / -1; }
+    .chart .leader { stroke-width: 1; opacity: 0.7; }
+    .chart .spot { stroke: none; }
+    .faded { opacity: 0.13; }
     .tip {
       position: absolute;
       z-index: 2;
@@ -115,11 +112,21 @@
     .tip dl { display: grid; grid-template-columns: auto auto; gap: 0.15rem 0.9rem; margin: 0.4rem 0 0; }
     .tip dt { color: var(--text-muted); }
     .tip dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
-    .legend { display: flex; flex-wrap: wrap; gap: 0.35rem 0.9rem; margin-top: 0.6rem; font: var(--type-body-small); color: var(--text-muted); }
-    .legend span { display: inline-flex; align-items: center; gap: 0.35rem; }
+    .legend { font: var(--type-body-small); color: var(--text-muted); }
+    .legend__names { display: flex; flex-wrap: wrap; gap: 0 0.25rem; }
+    .legend button {
+      display: inline-flex; align-items: center; gap: 0.4rem;
+      min-height: 28px; padding: 0 0.5rem;
+      border: 0; border-radius: var(--shape-full);
+      background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer;
+    }
+    .legend button[aria-pressed="true"] { background: var(--md-secondary-container); color: var(--md-on-secondary-container); font-weight: 600; }
+    .legend button:focus-visible { outline: 2px solid var(--md-primary); outline-offset: -2px; }
+    @media (hover: hover) { .legend button:hover { background: var(--md-surface-container-high); } }
+    .levels { margin: 0.25rem 0 0; }
     .legend svg { flex-shrink: 0; overflow: visible; }
     .foot { display: flex; align-items: flex-start; gap: 0.5rem; margin-top: 0.4rem; }
-    .foot .legend { flex: 1; min-width: 0; margin-top: 0.6rem; }
+    .foot .legend { flex: 1; min-width: 0; }
     .zoom { flex-shrink: 0; display: flex; }
     .zoom .icon-btn:disabled { opacity: var(--disabled-content); cursor: default; }
     .note { margin: 0.6rem 0 0; font: var(--type-body-small); color: var(--text-muted); }
@@ -130,32 +137,48 @@
     /* The chart is always square. Upright, it takes the width and the rest
        stacks below; on a wide screen it takes the height, with everything
        else beside it. */
+    /* --legend-h is the names' height, kept current by the script. */
     @media (orientation: portrait) {
       .panel { flex: none; }
-      .chart { flex: none; align-self: center; width: min(100%, 100dvh - 340px); min-height: 0; aspect-ratio: 1; }
+      .chart { flex: none; align-self: center; width: min(100%, max(190px, 100dvh - 330px - var(--legend-h, 130px))); min-height: 0; aspect-ratio: 1; }
+      .foot { flex-direction: column-reverse; gap: 0; }
+      .foot .legend { flex: none; width: 100%; }
+      .legend__names { max-height: 11rem; overflow-y: auto; }
+      .zoom { align-self: flex-end; }
     }
     @media (orientation: landscape) {
-      .panel { container-type: size; display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: repeat(4, auto) 1fr; column-gap: 1.25rem; }
+      .panel { container-type: size; display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: repeat(5, auto) 1fr auto; column-gap: 1.25rem; }
       .panel > * { grid-column: 2; }
-      .chart { grid-column: 1; grid-row: 1 / -1; width: min(100cqh, 62cqw); height: min(100cqh, 62cqw); min-height: 0; }
-      .foot { flex-direction: column-reverse; gap: 0; }
+      .panel > .chart { grid-column: 1; grid-row: 1 / 7; width: min(100cqh - var(--legend-h, 60px) - 0.6rem, 62cqw); height: min(100cqh - var(--legend-h, 60px) - 0.6rem, 62cqw); min-height: 0; }
+      .foot { display: contents; }
+      .zoom { grid-column: 2; }
+      .foot .legend { grid-column: 1 / -1; grid-row: 7; margin-top: 0.6rem; }
+      .legend__names { max-height: 7rem; overflow-y: auto; }
     }
     @media (max-width: 480px) {
-      .foot { flex-direction: column-reverse; gap: 0; }
-      .zoom { align-self: flex-end; }
-      .foot .legend { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.2rem 0.6rem; width: 100%; margin-top: 0; }
-      .chart .name-label { font-size: 10px; }
+      .legend__names { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .legend button { padding: 0 0.25rem; }
     }
+    @media (max-width: 360px) {
+      .legend button { gap: 0.25rem; padding: 0; font-size: 0.7rem; letter-spacing: 0; white-space: nowrap; }
+      .levels { font-size: 0.7rem; letter-spacing: 0; }
+    }
+    /* Short phones: pinching does the zooming, and the names get the room. */
     @media (orientation: portrait) and (max-height: 740px) {
-      .foot .legend > :not(.levels) { display: none; }
+      .zoom { display: none; }
+      .chart { width: min(100%, max(190px, 100dvh - 290px - var(--legend-h, 130px))); }
     }
     @media (orientation: portrait) and (max-height: 620px) {
-      .chart { width: min(100%, 100dvh - 370px); }
+      #meta { display: none; }
+      .legend button { min-height: 24px; }
+      .chart { width: min(100%, max(170px, 100dvh - 268px - var(--legend-h, 130px))); }
     }
+    /* A phone on its side is too short for anything under the chart. */
     @media (orientation: landscape) and (max-height: 480px) {
       .panel { padding-block: 0.5rem; }
-      .foot { margin-top: 0; }
-      .foot .legend { margin-top: 0; }
+      .panel > .chart { width: min(100cqh, 62cqw); height: min(100cqh, 62cqw); }
+      .zoom { display: none; }
+      .foot .legend { grid-column: 2; grid-row: auto; margin-top: 0; }
     }
 
     /* Model colours, light and dark steps of the same eight hues. */
@@ -749,54 +772,70 @@
     clip.append(el("rect", { x: PAD.l, y: PAD.t - 8, width: plotW() + PAD.r, height: plotH() + 8 }));
     const plot = el("g", { "clip-path": "url(#plot)" });
     svg.append(clip, plot);
-    const small = W < 600, r = small ? 6.5 : 9;
+    const small = W < 600, base = W < 260 ? 5.5 : small ? 6.5 : 9;
+    // Smaller again if that many dots would fill half the plot.
+    const r = Math.min(base, Math.max(3.5, Math.sqrt(plotW() * plotH() * 0.5 / (Math.PI * shown.length))));
     const lines = series.map(([name, models]) => ({ name, dots: models.map((m) => ({ m, name, x: X(Math.log10(m[prefs.metric])), y: Y(m.intel) })) }));
     lines.forEach((s) => {
       const steps = s.dots.filter((p) => !offLine(p.m));
       if (steps.length < 2) return;
       const n = el("polyline", { class: "line", points: steps.map((p) => p.x + "," + p.y).join(" ") });
       n.style.stroke = colorOf(s.name);
+      if (focus && s.name !== focus) n.classList.add("faded");
       plot.append(n);
     });
-    lines.forEach((s) => s.dots.forEach((p) => {
-      const dot = marker(s.name, p.x, p.y, r), text = level(p.m);
-      plot.append(dot);
+    const inView = (p) => p.x >= PAD.l - 1 && p.x <= W - PAD.r + 1 && p.y >= PAD.t - 1 && p.y <= H - PAD.b + 1;
+    lines.forEach((s) => points.push(...s.dots.filter(inView)));
+    points.sort((a, b) => a.x - b.x || b.m.intel - a.m.intel);
+    spreadOut(points, r, W, H);
+    // The highlighted model goes last, so it's on top of the rest.
+    const order = [...points].sort((a, b) => (a.name === focus) - (b.name === focus));
+    const fade = (p) => (focus && p.name !== focus ? " faded" : "");
+    order.forEach((p) => {
+      if (Math.hypot(p.bx - p.x, p.by - p.y) < 2) return;
+      const lead = el("line", { class: "leader" + fade(p), x1: p.x, y1: p.y, x2: p.bx, y2: p.by }), spot = el("circle", { class: "spot" + fade(p), cx: p.x, cy: p.y, r: 2 });
+      lead.style.stroke = spot.style.fill = colorOf(p.name);
+      svg.append(lead, spot);
+    });
+    order.forEach((p) => {
+      const g = el("g", { class: "node" + fade(p) }), dot = marker(p.name, p.bx, p.by, r), text = level(p.m);
+      g.append(dot);
+      svg.append(g);
       if (!text) return;
-      const size = small ? 7 : 9, t = el("text", { class: "level", x: p.x, y: p.y + size * 0.36 }, text);
+      const size = r * (small ? 1.08 : 1), t = el("text", { class: "level", x: p.bx, y: p.by + size * 0.36 }, text);
       t.style.fontSize = size + "px";
       t.style.fill = inkOn(dot);
-      plot.append(t);
-    }));
-    const inView = (p) => p.x >= PAD.l - 1 && p.x <= W - PAD.r + 1 && p.y >= PAD.t - 1 && p.y <= H - PAD.b + 1;
-    lines.forEach((s) => { s.dots = s.dots.filter(inView); points.push(...s.dots); });
-    points.sort((a, b) => a.x - b.x || b.m.intel - a.m.intel);
-    drawLabels(lines, W, H, r);
+      g.append(t);
+    });
     cursor.replaceChildren();
     svg.append(cursor);
   }
 
-  // Names each line beside whichever of its dots has room, best score
-  // first. One that can't avoid the rest is left to the colour key.
-  const widths = new Map();
-  function drawLabels(lines, W, H, r) {
-    const o = r + 4;
-    const placed = points.map((p) => ({ p, l: p.x - r, r: p.x + r, t: p.y - r, b: p.y + r }));
-    function place(text, cls, p) {
-      const n = el("text", { class: cls }, text), key = cls + text;
-      svg.append(n);
-      if (!widths.has(key)) widths.set(key, n.getComputedTextLength());
-      const w = widths.get(key);
-      const spot = [[p.x + o, p.y + 4], [p.x - w - o, p.y + 4], [p.x - w / 2, p.y - o - 1], [p.x - w / 2, p.y + o + 9], [p.x - w - r, p.y - r], [p.x + r, p.y + r + 8]].find(([x, y]) => {
-        const b = { l: x - 2, r: x + w + 2, t: y - 10, b: y + 3 };
-        return b.l >= PAD.l && b.r <= W && b.t >= PAD.t - 10 && b.b <= H - PAD.b &&
-          placed.every((q) => q.p === p || b.r < q.l || b.l > q.r || b.b < q.t || b.t > q.b);
+  /* Moves dots just far enough apart that none covers another. (x, y) stays
+     the true position, which the lines run through; (bx, by) is where the
+     dot is drawn, tied back to it by a short leader. */
+  function spreadOut(list, r, W, H) {
+    const gap = 2 * r + 2, n = list.length;
+    list.forEach((p) => { p.bx = p.x; p.by = p.y; });
+    for (let round = 0; round < 240; round++) {
+      let clash = false;
+      // Pulled back toward home early on, then only pushed apart.
+      if (round < 120) list.forEach((p) => { p.bx += (p.x - p.bx) * 0.04; p.by += (p.y - p.by) * 0.04; });
+      for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) {
+        const a = list[i], b = list[j];
+        let dx = b.bx - a.bx, dy = b.by - a.by, d = Math.hypot(dx, dy);
+        if (d >= gap - 0.05) continue;
+        clash = true;
+        if (d < 0.01) { dx = Math.cos(i * 2.4 + j); dy = Math.sin(i * 2.4 + j); d = 1; }
+        const push = (gap - Math.min(d, gap)) / 2 / d;
+        a.bx -= dx * push; a.by -= dy * push; b.bx += dx * push; b.by += dy * push;
+      }
+      list.forEach((p) => {
+        p.bx = Math.min(W - r - 1, Math.max(PAD.l + r, p.bx));
+        p.by = Math.min(H - PAD.b - r, Math.max(PAD.t - 6 + r, p.by));
       });
-      if (!spot) { n.remove(); return false; }
-      n.setAttribute("x", spot[0]); n.setAttribute("y", spot[1]);
-      placed.push({ l: spot[0] - 2, r: spot[0] + w + 2, t: spot[1] - 10, b: spot[1] + 3 });
-      return true;
+      if (!clash) break;
     }
-    lines.forEach((s) => [...s.dots].sort((a, b) => b.m.intel - a.m.intel).some((p) => place(s.name, "name-label", p)));
   }
 
   function details(m) {
@@ -822,12 +861,12 @@
     tip.replaceChildren(name, by, dl);
     tip.classList.remove("hidden");
     const W = $("chart").clientWidth, H = $("chart").clientHeight;
-    const w = tip.offsetWidth, h = tip.offsetHeight;
-    const x = p.x + 14 + w <= W ? p.x + 14 : p.x - 14 - w >= 0 ? p.x - 14 - w : Math.max(0, Math.min(W - w, p.x - w / 2));
-    const beside = x >= p.x || x + w <= p.x;
-    const y = beside ? Math.max(0, Math.min(H - h, p.y - h / 2)) : p.y - 14 - h >= 0 ? p.y - 14 - h : p.y + 14;
+    const w = tip.offsetWidth, h = tip.offsetHeight, px = p.bx, py = p.by;
+    const x = px + 14 + w <= W ? px + 14 : px - 14 - w >= 0 ? px - 14 - w : Math.max(0, Math.min(W - w, px - w / 2));
+    const beside = x >= px || x + w <= px;
+    const y = beside ? Math.max(0, Math.min(H - h, py - h / 2)) : py - 14 - h >= 0 ? py - 14 - h : py + 14;
     tip.style.left = x + "px"; tip.style.top = y + "px";
-    cursor.replaceChildren(el("circle", { class: "halo", cx: p.x, cy: p.y, r: $("chart").clientWidth < 600 ? 9 : 12 }));
+    cursor.replaceChildren(el("circle", { class: "halo", cx: p.bx, cy: p.by, r: $("chart").clientWidth < 600 ? 9 : 12 }));
   }
 
   /* ── Pointer: hover or tap for details, drag to pan, pinch or wheel to zoom ── */
@@ -838,7 +877,7 @@
   function nearest(e) {
     const c = at(e);
     let hit = null, best = 24;
-    points.forEach((p) => { const d = Math.hypot(p.x - c.x, p.y - c.y); if (d < best) { best = d; hit = p; } });
+    points.forEach((p) => { const d = Math.hypot(p.bx - c.x, p.by - c.y); if (d < best) { best = d; hit = p; } });
     return hit;
   }
   const down = new Map();   // pointers currently pressed
@@ -910,29 +949,34 @@
     $("live").textContent = shortName(m) + ", " + m.company + ". " + details(m).map((d) => d.join(" ")).join(", ");
   });
 
+  // The model names. Pressing one highlights its line; pressing it again
+  // brings the others back.
+  let focus = null;
   function drawLegend() {
-    const items = series.slice(0, 12).map(([name]) => {
-      const s = document.createElement("span"), key = el("svg", { width: 22, height: 12, "aria-hidden": "true" });
+    if (!series.some(([name]) => name === focus)) focus = null;
+    const names = document.createElement("div"), key = document.createElement("p");
+    names.className = "legend__names";
+    names.append(...series.map(([name]) => {
+      const b = document.createElement("button"), icon = el("svg", { width: 22, height: 12, "aria-hidden": "true" });
       const l = el("line", { class: "line", x1: 0, x2: 22, y1: 6, y2: 6 });
       l.style.stroke = colorOf(name);
-      key.append(l, marker(name, 11, 6, 4));
-      s.append(key, name);
-      return s;
-    });
-    if (series.length > 12) {
-      const more = document.createElement("span");
-      more.textContent = "+" + (series.length - 12) + " more";
-      items.push(more);
-    }
+      icon.append(l, marker(name, 11, 6, 4));
+      b.type = "button";
+      b.setAttribute("aria-pressed", String(name === focus));
+      b.append(icon, name);
+      b.addEventListener("click", () => {
+        focus = focus === name ? null : name;
+        [...names.children].forEach((c) => c.setAttribute("aria-pressed", String(c === b && !!focus)));
+        drawChart();
+      });
+      return b;
+    }));
     const used = EFFORT.filter((e) => shown.some((m) => variant(m).toLowerCase() === e));
-    if (used.length) {
-      const key = document.createElement("span");
-      key.className = "levels";
-      key.textContent = used.map((e) => LEVELS[e] + " = " + e[0].toUpperCase() + e.slice(1)).join(", ");
-      items.push(key);
-    }
-    $("legend").replaceChildren(...items);
+    key.className = "levels";
+    key.textContent = used.map((e) => LEVELS[e] + " = " + e[0].toUpperCase() + e.slice(1)).join(", ");
+    $("legend").replaceChildren(names, key);
   }
+  new ResizeObserver(() => $("content").style.setProperty("--legend-h", $("legend").offsetHeight + "px")).observe($("legend"));
 
   /* ── Controls ── */
   $("metric").value = prefs.metric;
@@ -944,8 +988,8 @@
   // The ink inside the dots depends on the theme's colours.
   new MutationObserver(redraw).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
   matchMedia("(prefers-color-scheme: dark)").addEventListener("change", redraw);
-  // Label widths measured before the page font arrived are wrong.
-  if (document.fonts) document.fonts.ready.then(() => { widths.clear(); if (store) redraw(); });
+
+
   let size = "";
   new ResizeObserver(() => {
     const now = $("chart").clientWidth + "x" + $("chart").clientHeight;
