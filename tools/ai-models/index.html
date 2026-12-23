@@ -731,7 +731,8 @@
     for (let i = Math.ceil(lo / step - 1e-6); i * step <= hi + 1e-6; i++) out.push(i * step);
     return { step, ticks: out };
   }
-  const tickMoney = (v) => "$" + (v >= 1000 ? +(v / 1000).toPrecision(3) + "k" : +v.toPrecision(v < 0.01 ? 1 : v < 0.1 ? 2 : 3));
+  // Fewer digits for tiny prices, unless zoomed in enough to need them.
+  const tickMoney = (v, step) => "$" + (v >= 1000 ? +(v / 1000).toPrecision(3) + "k" : +v.toPrecision(v < 0.01 && step >= 1 ? 1 : v < 0.1 && step >= 0.5 ? 2 : 3));
 
   function drawChart() {
     hideTip();
@@ -759,7 +760,7 @@
     cost.ticks.forEach((l) => {
       lineAt(l, "grid");
       if (l + cost.step / 2 <= view.x1) lineAt(l + cost.step / 2, "grid grid--fine");
-      svg.append(el("text", { class: "cost", x: X(l), y: H - PAD.b + 15, "text-anchor": "middle" }, tickMoney(Math.pow(2, l))));
+      svg.append(el("text", { class: "cost", x: X(l), y: H - PAD.b + 15, "text-anchor": "middle" }, tickMoney(Math.pow(2, l), cost.step)));
     });
     svg.append(el("text", { x: 0, y: 11 }, "Intelligence Index"),
       el("text", { x: PAD.l + plotW() / 2, y: H - 6, "text-anchor": "middle" }, METRICS[prefs.metric].axis));
