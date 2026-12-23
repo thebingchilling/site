@@ -52,7 +52,8 @@
     }
     .filters { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: center; }
     .filters .field-outlined { flex: 1 1 220px; min-width: 0; }
-    .filters select {
+    .filters select,
+    .pick-filters select {
       flex: 0 1 auto;
       min-width: 0;
       max-width: 100%;
@@ -66,7 +67,8 @@
       font: var(--type-label-medium);
       cursor: pointer;
     }
-    .filters select:focus-visible { outline: 2px solid var(--md-primary); outline-offset: 2px; }
+    .filters select:focus-visible,
+    .pick-filters select:focus-visible { outline: 2px solid var(--md-primary); outline-offset: 2px; }
     .filters .chip { min-height: 40px; }
 
     .panel__head { display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.5rem; }
@@ -128,6 +130,19 @@
     .models td .swatch { margin-right: 0.4rem; }
     .models td .material-icons { margin-left: 0.25rem; font-size: 14px; vertical-align: -2px; color: var(--md-primary); }
     #showAll { margin-top: 0.75rem; }
+
+    /* ── Model picker ── */
+    #picker .sheet { height: min(82vh, 640px); }
+    .pick-filters { display: flex; flex-wrap: wrap; gap: 0.5rem; padding: 0.7rem 1.1rem; border-bottom: 1px solid var(--border); }
+    .pick-filters .field-outlined { flex: 1 1 100%; }
+    .pick-filters select { flex: 1 1 130px; }
+    .pick-row { display: flex; align-items: center; gap: 0.65rem; min-height: 40px; color: var(--text); font: var(--type-body-medium); cursor: pointer; }
+    .pick-row input { flex-shrink: 0; width: 18px; height: 18px; margin: 0; accent-color: var(--md-primary); cursor: pointer; }
+    .pick-row input:focus-visible { outline: 2px solid var(--md-primary); outline-offset: 2px; }
+    .pick-row__name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+    .pick-row__score { color: var(--text-muted); font-variant-numeric: tabular-nums; }
+    .pick-row--group { margin-top: 0.5rem; font-weight: 600; }
+    .pick-row--model { padding-left: 1.6rem; }
   </style>
 </head>
 <body>
@@ -148,6 +163,7 @@
 
   <main class="app-main tool-layout--search">
     <div class="panel filters">
+      <button id="pick" class="btn btn--tonal" type="button" disabled><span class="material-icons" aria-hidden="true">checklist</span><span id="pickLabel">Pick models</span></button>
       <div class="field-outlined">
         <span class="material-icons" aria-hidden="true">search</span>
         <input type="search" id="q" placeholder="Search models…" autocomplete="off" aria-label="Search models" />
@@ -191,6 +207,29 @@
     </div>
   </main>
 
+  <div id="picker" class="scrim scrim--bottom hidden" role="dialog" aria-modal="true" aria-label="Pick models" aria-hidden="true">
+    <div class="sheet">
+      <div class="sheet__header">
+        <h2 class="sheet__title">Pick models</h2>
+        <button id="pickClose" class="icon-btn" type="button" aria-label="Close"><span class="material-icons" aria-hidden="true">close</span></button>
+      </div>
+      <div class="pick-filters">
+        <div class="field-outlined">
+          <span class="material-icons" aria-hidden="true">search</span>
+          <input type="search" id="pickQ" placeholder="Search models…" autocomplete="off" aria-label="Search the list" />
+        </div>
+        <select id="pickCompany" aria-label="List company"></select>
+        <select id="pickSince" aria-label="List release date"></select>
+      </div>
+      <div class="sheet__body" id="pickList"></div>
+      <div class="sheet__actions">
+        <button id="pickNone" class="btn btn--ghost" type="button">Untick all</button>
+        <button id="pickAll" class="btn btn--ghost" type="button">Tick all</button>
+        <button id="pickDone" class="btn btn--filled" type="button">Done</button>
+      </div>
+    </div>
+  </div>
+
   <div class="bottom-dock" id="bottomDock">
     <nav class="bottom-nav" aria-label="Primary">
       <a class="bottom-nav__item" href="/">
@@ -227,7 +266,6 @@
   ];
   const CACHE_KEY = "bq_ai_models_cache_v1";
   const PREFS_KEY = "bq_ai_models_prefs";
-  const MAX_AGE = 24 * 60 * 60 * 1000;
   const TABLE_LIMIT = 25;
   const METRICS = {
     task: { short: "Per task", axis: "Cost per task (USD, log scale)" },
@@ -240,8 +278,10 @@
   const read = (key) => { try { return JSON.parse(localStorage.getItem(key)); } catch (e) { return null; } };
   const write = (key, v) => { try { localStorage.setItem(key, JSON.stringify(v)); } catch (e) {} };
 
-  const prefs = Object.assign({ metric: "task", company: "", since: "0", best: false }, read(PREFS_KEY));
+  const prefs = Object.assign({ metric: "task", company: "", since: "0", best: false, picks: null }, read(PREFS_KEY));
   if (!METRICS[prefs.metric]) prefs.metric = "task";
+  // picks: null means every model, including ones added by a later refresh.
+  if (!Array.isArray(prefs.picks)) prefs.picks = null;
   let store = null;            // { fetchedAt, version, models }
   let shown = [];              // models passing the filters
   let frontier = new Set();    // ids on the best-value line
@@ -336,14 +376,14 @@
       ready();
     } catch (e) {
       if (store) $("staleNote").textContent = "Refresh failed, showing older data. " + e.message;
-      else message("Couldn't load models", e.message, false, true);
+      else message("Couldn't load models", e.message, false, "Try again");
     } finally {
       loading = false;
       $("refresh").disabled = false;
     }
   }
 
-  function message(title, sub, busy, retry) {
+  function message(title, sub, busy, action) {
     const box = document.createElement("div");
     box.className = "empty-state";
     const icon = document.createElement("span");
@@ -355,9 +395,9 @@
     const p = document.createElement("p");
     p.className = "empty-state__sub"; p.textContent = sub;
     box.append(icon, h, p);
-    if (retry) {
+    if (action) {
       const b = document.createElement("button");
-      b.type = "button"; b.className = "btn btn--ghost"; b.textContent = "Try again";
+      b.type = "button"; b.className = "btn btn--ghost"; b.textContent = action;
       b.addEventListener("click", load);
       box.append(b);
     }
@@ -370,7 +410,9 @@
     const names = [...new Set(store.models.filter((m) => m.intel != null).map((m) => m.company))]
       .sort((a, b) => a.localeCompare(b));
     if (!names.includes(prefs.company)) prefs.company = "";
-    $("company").replaceChildren(new Option("All companies", ""), ...names.map((n) => new Option(n, n)));
+    ["company", "pickCompany"].forEach((id) =>
+      $(id).replaceChildren(new Option("All companies", ""), ...names.map((n) => new Option(n, n))));
+    $("pick").disabled = false;
     $("company").value = prefs.company;
     $("meta").textContent = (store.version != null ? ", Intelligence Index v" + store.version : "") +
       ". Fetched " + new Date(store.fetchedAt).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }) + ".";
@@ -389,21 +431,103 @@
     return ids;
   }
 
+  function matcher(query, company, since) {
+    const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+    let cutoff = "";
+    if (+since) {
+      const d = new Date();
+      d.setMonth(d.getMonth() - since);
+      cutoff = d.toISOString().slice(0, 10);
+    }
+    return (m) => {
+      const hay = (m.name + " " + m.company).toLowerCase();
+      return words.every((w) => hay.includes(w)) && (!company || m.company === company) && (!cutoff || m.date >= cutoff);
+    };
+  }
+
+  /* ── Picks ── */
+  // Models without a score can never be plotted, so they aren't offered.
+  const pickable = () => store.models.filter((m) => m.intel != null);
+  function pickedIds() {
+    const ids = pickable().map((m) => m.id);
+    if (!prefs.picks) return new Set(ids);
+    const wanted = new Set(prefs.picks);
+    return new Set(ids.filter((id) => wanted.has(id)));
+  }
+  function setPicks(ids, on) {
+    const next = pickedIds();
+    ids.forEach((id) => { if (on) next.add(id); else { next.delete(id); selected.delete(id); } });
+    prefs.picks = next.size === pickable().length ? null : [...next];
+    syncPicker();
+    update();
+  }
+
+  let groups = [];   // { box, items: [{ box, id }] }
+  function pickRow(kind, text, extra, color) {
+    const row = document.createElement("label"), box = document.createElement("input"), name = document.createElement("span");
+    row.className = "pick-row pick-row--" + kind;
+    box.type = "checkbox";
+    name.className = "pick-row__name"; name.textContent = text;
+    row.append(box);
+    if (color) row.append(swatch(color));
+    row.append(name);
+    if (extra) {
+      const s = document.createElement("span");
+      s.className = "pick-row__score"; s.textContent = extra;
+      row.append(s);
+    }
+    return { row, box };
+  }
+  function buildPicker() {
+    const makers = new Map();
+    pickable().filter(matcher($("pickQ").value, $("pickCompany").value, $("pickSince").value))
+      .sort((a, b) => a.company.localeCompare(b.company) || b.intel - a.intel || a.name.localeCompare(b.name))
+      .forEach((m) => { if (!makers.has(m.company)) makers.set(m.company, []); makers.get(m.company).push(m); });
+    const rows = [];
+    groups = [...makers].map(([company, models]) => {
+      const head = pickRow("group", company, "", models[0].color);
+      rows.push(head.row);
+      const items = models.map((m) => {
+        const r = pickRow("model", m.name, score(m.intel));
+        r.box.addEventListener("change", () => setPicks([m.id], r.box.checked));
+        rows.push(r.row);
+        return { box: r.box, id: m.id };
+      });
+      head.box.addEventListener("change", () => setPicks(items.map((i) => i.id), head.box.checked));
+      return { box: head.box, items };
+    });
+    if (!rows.length) {
+      const p = document.createElement("p");
+      p.className = "note"; p.textContent = "No models match.";
+      rows.push(p);
+    }
+    $("pickList").replaceChildren(...rows);
+    syncPicker();
+  }
+  function syncPicker() {
+    const picked = pickedIds();
+    let on = 0, all = 0;
+    groups.forEach((g) => {
+      let n = 0;
+      g.items.forEach((i) => { i.box.checked = picked.has(i.id); n += i.box.checked; });
+      g.box.checked = n === g.items.length;
+      g.box.indeterminate = n > 0 && n < g.items.length;
+      on += n; all += g.items.length;
+    });
+    // Both act on what the list is showing, so say so when it's filtered.
+    const what = all < pickable().length ? " " + all + " listed" : " all";
+    $("pickAll").textContent = "Tick" + what; $("pickAll").disabled = on === all;
+    $("pickNone").textContent = "Untick" + what; $("pickNone").disabled = on === 0;
+  }
+
   function update() {
     write(PREFS_KEY, prefs);
     if (!store) return;
-    const words = $("q").value.toLowerCase().split(/\s+/).filter(Boolean);
-    let cutoff = "";
-    if (+prefs.since) {
-      const d = new Date();
-      d.setMonth(d.getMonth() - prefs.since);
-      cutoff = d.toISOString().slice(0, 10);
-    }
-    const match = store.models.filter((m) => {
-      const hay = (m.name + " " + m.company).toLowerCase();
-      return words.every((w) => hay.includes(w)) &&
-        (!prefs.company || m.company === prefs.company) && (!cutoff || m.date >= cutoff);
-    });
+    const picked = pickedIds();
+    const total = pickable().length;
+    $("pickLabel").textContent = "Pick models (" + (prefs.picks ? picked.size + " of " + total : "all") + ")";
+    const passes = matcher($("q").value, prefs.company, prefs.since);
+    const match = store.models.filter((m) => (!prefs.picks || picked.has(m.id)) && passes(m));
     // A log axis has no zero, so free models can't be placed either.
     const usable = match.filter((m) => m.intel != null && m[prefs.metric] > 0);
     frontier = bestValue(usable);
@@ -454,7 +578,7 @@
     svg.setAttribute("viewBox", "0 0 " + W + " " + H);
     svg.setAttribute("height", H);
     if (!shown.length) {
-      svg.append(el("text", { x: W / 2, y: H / 2, "text-anchor": "middle" }, "No models match these filters."));
+      svg.append(el("text", { x: W / 2, y: H / 2, "text-anchor": "middle" }, prefs.picks && !pickedIds().size ? "No models picked." : "No models match these filters."));
       return;
     }
     const xs = shown.map((m) => Math.log10(m[prefs.metric]));
@@ -706,12 +830,20 @@
   BQChrome.initRipple(".icon-btn, .btn, .chip, .bottom-nav__item");
   BQToolsSettings.init();
 
+  const picker = BQChrome.dialog($("picker"), { initialFocus: () => $("pickClose") });
+  $("pickSince").replaceChildren(...[...$("since").options].map((o) => new Option(o.text, o.value)));
+  $("pick").addEventListener("click", () => { buildPicker(); $("pickList").scrollTop = 0; picker.open(); });
+  ["pickClose", "pickDone"].forEach((id) => $(id).addEventListener("click", picker.close));
+  $("pickQ").addEventListener("input", buildPicker);
+  ["pickCompany", "pickSince"].forEach((id) => $(id).addEventListener("change", buildPicker));
+  [["pickAll", true], ["pickNone", false]].forEach(([id, on]) =>
+    $(id).addEventListener("click", () => setPicks(groups.flatMap((g) => g.items.map((i) => i.id)), on)));
+
+  // Never fetches on its own: requests are only spent when a button is
+  // pressed, however old the saved data is.
   const cached = read(CACHE_KEY);
   if (cached && Array.isArray(cached.models) && cached.models.length) { store = cached; ready(); }
-  if (!AA_API_KEY) {
-    if (!store) message("No API key yet", "Add your Artificial Analysis key to AA_API_KEY in tools/ai-models/index.html.");
-    else $("refresh").classList.add("hidden");
-  } else if (!store || Date.now() - store.fetchedAt > MAX_AGE) load();
+  else message("No data loaded yet", "Loading uses about 5 of your 100 daily requests.", false, "Load models");
 })();
 </script>
 </body>
